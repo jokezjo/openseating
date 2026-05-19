@@ -2,17 +2,20 @@ import sys
 import numpy as np
 import pandas as pd
 import datetime as dt
-import seating_graph
-import tables
-from PyQt6.QtWidgets import QApplication
-from gui import MainWindow
 import PyQt6
+
+from PyQt6.QtWidgets import QApplication
+
+from gui import MainWindow
+from seating_graph import SeatingGraph
+from tables import Table
 
 
 def seating(names: list, table_num: int, table_seats: int | None = None) -> list[list]:
     if not table_seats:
-        table_seats = round((len(names) + 0.999) / table_num)
+        table_seats = int((len(names) + 1) / table_num)
     tables: list[list] = [[] for _ in range(table_num)]
+
     for table in tables:
         for name in names:
             if len(table) < table_seats and names:
@@ -48,7 +51,7 @@ if __name__ == "__main__":
     nodes = np.asarray(pd.read_csv("nodes.csv")).squeeze(-1)
 
     # defining seating order graph
-    seating_order = seating_graph.SeatingGraph(nodes)
+    seating_order = SeatingGraph(nodes)
 
     # preparing the nodes for seating order
     seating_order.update_connection("Einstein", "Newton", 0)
@@ -59,8 +62,8 @@ if __name__ == "__main__":
     print(actual_seatings)
 
     # defining the tables
-    table1 = tables.Table(6)
-    table2 = tables.Table(6)
+    table1 = Table(6)
+    table2 = Table(6)
 
     # logic on how to use the tables
     amount, remaining = table1.sit_down(nodes)
