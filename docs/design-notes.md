@@ -1,0 +1,128 @@
+# Design notes
+
+Working notes on what the program does and why. Source for the later full documentation and README.
+Status: December 2026, branch `1-alternative-graph-logic`.
+
+## Purpose
+
+A desktop app that creates seating plans. The user gives a list of names, describes wishes in free
+text ("Anna wants to sit next to Max"), and arranges tables in a 2D room. The program extracts rules
+from the text and searches for a seating that satisfies as many wishes as possible. Target users are
+non-technical (teachers, wedding planners), so installation must be simple and everything runs locally.
+
+## Pipeline
+
+```
+names (CSV) ─┐
+free text ───┴─> NLP layer (extraction.py) ─> rules ─> relation matrix (relations.py) ─┐
+room / tables (room.py) ─> seat coordinates, distances ────────────────────────────────┴─> search (seating.py) ─> seating
+```
+
+## Rules
+
+A rule is `(A, relation, B, strength)`: person A's wish about person B.
+
+| Relation | Meaning |
+|---|---|
+| `next_to` | A wants to sit directly next to B |
+| `not_next_to` | A does not want to sit next to B |
+| `same_table` | A wants to be at B's table |
+| `different_table` | A wants to be at a different table than B |
+| `sit_alone` | A wants few people around (B = None) |
+
+- Strength 0–5; the relation gives the sign. 0 = no effect.
+- Rules are directed: A's wish about B and B's wish about A are separate and both count.
+- Wishes are always soft; nothing is a hard constraint.
+- A compound wish ("same table, but not next to") is written as several rules.
+- Contradicting rules of one person about the same partner both count and are reported.
+- Hand-written rules can be loaded from a CSV (`A,relation,B,strength`), e.g. `rules.csv`.
+
+## Relation matrix
+
+`M[a, b, r]` = strength of A's wish of type r about B (shape N × N × 5). `sit_alone` is stored on the
+diagonal `M[a, a]`. Dense NumPy array: 500 people ≈ 1.25 M values, fine.
+
+## Scoring
+
+Distance `d` is counted in **seat steps** (neighbour = 1), not metres. Reason: a neighbour stays a
+neighbour whether chairs are 0.5 m or 1.0 m apart; metres would make spacious tables score worse.
+
+- `next_to`: s · g(d); g(1) = 1, falls exponentially, 0 at d0 = √d_max, floor −k.
+- `not_next_to`: s · h(d); h(d) = 1 − (1+k)·e^(−(d−1)/τ) (−k when adjacent, towards 1 far away).
+- `same_table` / `different_table`: +s if satisfied, −k·s otherwise.
+- `sit_alone`: s · (1 − crowding), crowding = Σ over other people of e^(−(d−1)/τ).
+- k = 0.5. Relation weights: next_to 1.0, not_next_to 1.1, same_table 1.0, different_table 1.1,
+  sit_alone 1.0 (negative wishes weigh a little more).
+- Total = sum of all wish scores. Mutual wishes therefore count twice.
+
+## Room geometry
+
+- Coordinates in metres, origin bottom left.
+- A table has a centre (its position), a shape, a rotation in whole degrees around the centre, and a seat count.
+  - Polygon: corner points relative to the centre (rectangle, triangle, any custom shape).
+  - Oval: two radii; a round table is an oval with equal radii.
+- Chairs: their centre lies on the table edge.
+  - Polygon: each next chair goes to the side with the most free space left (0.6 m per chair);
+    ties go to the longer side. Chairs on a side are evenly spaced and centred.
+    Option "long sides only".
+  - Oval: chairs equally spaced along the edge.
+- Seats are numbered clockwise; seat 0 is the seat closest to the origin when the table is created.
+  Rotating a table turns its seats with it (numbering stays).
+- Distance between two seats:
+  - same table: steps around the table (the ring closes);
+  - different tables: steps to the table's closest seat + straight-line metres between the two
+    closest seats ÷ 0.6 + steps from there to the target seat.
+- Overlap marks: a chair closer than 0.6 m to another chair or another table is marked, but allowed
+  (users may have smaller chairs). All pairs are checked; ~10 ms for 500 chairs, recomputed only
+  when the layout changes.
+
+## Search
+
+1. Greedy start: people are placed one by one (strongest connections to already placed people first),
+   each at the free seat that scores best so far.
+2. Improvement: each person is moved to their best seat (swapping with whoever sits there) while the
+   total strictly improves.
+3. Best of 3 runs with different random tie-breaks.
+
+Speed: the score is a sum over pairs of people, so a move only rescores the pairs of the people who
+move (delta scoring, exact). One run: 100 people 0.2 s, 300 people 4.5 s, 500 people 24 s.
+The search reports progress (0–1) and can be cancelled (`find_seating(..., cancel=, progress=)`).
+
+## NLP layer (in progress)
+
+Chosen approach: small local LLM + checks in code (no internet, names stay on the computer).
+
+1. The text is split into numbered sentences.
+2. One LLM call for the whole text. The answer format is forced by a JSON grammar: a list of rules
+   (person, relation, partner, strength level, sentence numbers) and a status per sentence
+   (`wish` / `unclear` / `no_wish`). Array sizes are bounded so a looping model can't run away.
+3. Strength levels map to numbers: weak 2, normal 3, strong 5.
+4. Checks in code: names are matched against the name list — exact, else the most similar name
+   (rapidfuzz, ≥ 70/100) as a probable misspelling (shown as a note), else the rule is rejected.
+   Invalid partner combinations are rejected; duplicate rules are merged (stronger strength kept).
+5. Sentences marked as "not understood": status `unclear`; status `wish` without a valid rule;
+   a rule from it failed a check; or it names a known person, produced no rule and is not `no_wish`.
+   If the model's answer is broken, all sentences are marked.
+
+GUI plan: "Text Input" tab; on submit, a loading bar while extraction and search run (cancellable);
+an "Extracted rules" tab appears (optional to read, no confirmation needed); not-understood sentences
+are coloured magenta/purple (depending on background lightness) with the hint
+"Colored text parts not understood - please rephrase".
+
+Model choice: benchmark of Qwen3-4B-Instruct-2507, Qwen3-1.7B, Gemma 3 4B, Llama 3.2 3B
+(Q4_K_M GGUF, CPU) in en/de/fr/es/pt/zh — see `bench/README.md`. Result pending.
+
+## Not built yet
+
+- GUI (PyQt6), packaging for non-technical users.
+- Tags per person and focus points; tags will be referenced in text later and must be matched like names.
+- Pre-seated people (the search doesn't move them).
+- More people than seats (add a chair or deactivate guests in the GUI).
+- Walls/windows, seats across a table, "sit at a specific place", full search (skip/revisit).
+
+## Running
+
+- Environment: micromamba env `seating_order` (Python 3.12 + uv); `uv sync` creates `.venv`.
+- Console run: `.venv/bin/python run_slice.py [names.csv] [rules.csv]`
+- Tests: `.venv/bin/python -m pytest test_slice.py`
+- Benchmark: see `bench/README.md`
