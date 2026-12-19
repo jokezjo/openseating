@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from relations import build_matrix, find_contradictions, load_rules
+from relations import build_matrix, find_contradictions, load_names, load_rules
 from room import SEAT_WIDTH, Room, Table, make_test_room, rotate
-from seating import find_seating, total_score
+from seating import SearchCancelled, find_seating, improve, pair_values, pair_weights, seat_factors, total_score
 
 NAMES = ["Anna", "Max"]
 
@@ -182,3 +182,41 @@ def test_sit_alone_rule_takes_no_partner(tmp_path):
     path.write_text("A,relation,B,strength\nAnna,sit_alone,Max,3\n")
     with pytest.raises(ValueError, match="takes no partner"):
         load_rules(path, NAMES)
+
+
+def test_pair_scores_add_up_to_the_full_score():
+    rules = load_rules("rules.csv", load_names("nodes.csv"))
+    names = load_names("nodes.csv")
+    M = build_matrix(rules, names)
+    room = make_test_room()
+    seat_of = np.random.default_rng(0).permutation(room.n_seats)[: len(names)]
+    P, alone = pair_weights(M)
+    everyone = np.arange(len(names))
+    pairs = sum(pair_values(P, seat_factors(room), a, [seat_of[a]], everyone[everyone > a], seat_of[everyone > a]).sum() for a in everyone)
+    assert pairs + alone.sum() == pytest.approx(total_score(M, room, seat_of))
+
+
+def test_improve_never_lowers_the_score():
+    names = load_names("nodes.csv")
+    M = build_matrix(load_rules("rules.csv", names), names)
+    room = make_test_room()
+    start = np.random.default_rng(1).permutation(room.n_seats)[: len(names)]
+    seat_of, value = improve(M, room, start)
+    assert value >= total_score(M, room, start)
+    assert len(set(seat_of.tolist())) == len(names)
+
+
+def test_search_reports_progress_and_can_be_cancelled():
+    names = load_names("nodes.csv")
+    M = build_matrix(load_rules("rules.csv", names), names)
+    room = make_test_room()
+    seen = []
+    find_seating(M, room, seed=0, progress=seen.append)
+    assert seen == sorted(seen) and seen[-1] == 1.0
+
+    calls = []
+    def cancel_after_ten():
+        calls.append(1)
+        return len(calls) > 10
+    with pytest.raises(SearchCancelled):
+        find_seating(M, room, seed=0, cancel=cancel_after_ten)
