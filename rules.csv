@@ -1,0 +1,12 @@
+A,relation,B,strength
+Einstein,next_to,Bohr,4
+Bohr,next_to,Einstein,4
+Curie,next_to,Lovelace,5
+Lovelace,not_next_to,Curie,2
+Newton,same_table,Planck,4
+Newton,not_next_to,Planck,3
+Turing,next_to,Henry,3
+Turing,not_next_to,Henry,1
+Edison,different_table,Faraday,5
+Darwin,same_table,Mendel,2
+Planck,sit_alone,None,3
