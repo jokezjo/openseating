@@ -1,0 +1,149 @@
+{
+  "names": ["Anna", "Max", "Lena", "Tom", "Sophie", "Paul", "Mia", "Felix", "Clara", "Jonas", "Emma", "Lukas"],
+  "cases": [
+    {
+      "id": "simple", "tests": "plain next_to",
+      "expected": [["Anna", "next_to", "Max", "normal"]], "marked": [],
+      "texts": {
+        "en": "Anna wants to sit next to Max.",
+        "de": "Anna möchte neben Max sitzen.",
+        "fr": "Anna veut s'asseoir à côté de Max.",
+        "es": "Anna quiere sentarse al lado de Max.",
+        "pt": "A Anna quer sentar-se ao lado do Max.",
+        "zh": "Anna想坐在Max旁边。"
+      }
+    },
+    {
+      "id": "negation", "tests": "negation -> not_next_to",
+      "expected": [["Tom", "not_next_to", "Paul", "normal"]], "marked": [],
+      "texts": {
+        "en": "Tom does not want to sit next to Paul.",
+        "de": "Tom will nicht neben Paul sitzen.",
+        "fr": "Tom ne veut pas s'asseoir à côté de Paul.",
+        "es": "Tom no quiere sentarse al lado de Paul.",
+        "pt": "O Tom não quer sentar-se ao lado do Paul.",
+        "zh": "Tom不想坐在Paul旁边。"
+      }
+    },
+    {
+      "id": "strong_table", "tests": "same_table + strong",
+      "expected": [["Lena", "same_table", "Sophie", "strong"]], "marked": [],
+      "texts": {
+        "en": "Lena absolutely has to be at the same table as Sophie.",
+        "de": "Lena muss unbedingt am selben Tisch wie Sophie sitzen.",
+        "fr": "Lena doit absolument être à la même table que Sophie.",
+        "es": "Lena tiene que estar sin falta en la misma mesa que Sophie.",
+        "pt": "A Lena tem mesmo de ficar na mesma mesa que a Sophie.",
+        "zh": "Lena一定要和Sophie坐同一张桌子。"
+      }
+    },
+    {
+      "id": "weak_other_table", "tests": "different_table + weak",
+      "expected": [["Felix", "different_table", "Jonas", "weak"]], "marked": [],
+      "texts": {
+        "en": "If possible, Felix would rather not share a table with Jonas.",
+        "de": "Wenn möglich, würde Felix lieber nicht mit Jonas an einem Tisch sitzen.",
+        "fr": "Si possible, Felix préférerait ne pas partager une table avec Jonas.",
+        "es": "Si es posible, Felix preferiría no compartir mesa con Jonas.",
+        "pt": "Se possível, o Felix preferia não partilhar a mesa com o Jonas.",
+        "zh": "如果可以的话，Felix宁愿不和Jonas同桌。"
+      }
+    },
+    {
+      "id": "follow_up", "tests": "sit_alone from a follow-up sentence; 'front' can't be expressed",
+      "expected": [["Mia", "sit_alone", null, "normal"]], "marked": [1],
+      "texts": {
+        "en": "Mia likes to sit at the front. And alone.",
+        "de": "Mia sitzt gern vorne. Und allein.",
+        "fr": "Mia aime s'asseoir devant. Et seule.",
+        "es": "A Mia le gusta sentarse delante. Y sola.",
+        "pt": "A Mia gosta de se sentar à frente. E sozinha.",
+        "zh": "Mia喜欢坐在前面。而且一个人坐。"
+      }
+    },
+    {
+      "id": "multi", "tests": "three rules in one sentence, mutual wish",
+      "expected": [["Clara", ["next_to", "same_table"], "Emma", "normal"], ["Emma", ["next_to", "same_table"], "Clara", "normal"], ["Clara", "different_table", "Lukas", "normal"]], "marked": [],
+      "texts": {
+        "en": "Clara and Emma want to sit together, but Clara does not want to be at Lukas's table.",
+        "de": "Clara und Emma wollen zusammensitzen, aber Clara möchte nicht an Lukas' Tisch sitzen.",
+        "fr": "Clara et Emma veulent s'asseoir ensemble, mais Clara ne veut pas être à la table de Lukas.",
+        "es": "Clara y Emma quieren sentarse juntas, pero Clara no quiere estar en la mesa de Lukas.",
+        "pt": "A Clara e a Emma querem sentar-se juntas, mas a Clara não quer ficar na mesa do Lukas.",
+        "zh": "Clara和Emma想坐在一起，但Clara不想坐在Lukas那桌。"
+      }
+    },
+    {
+      "id": "misspelling", "tests": "filler sentence not marked; misspelled names corrected",
+      "expected": [["Sophie", "not_next_to", "Jonas", "strong"]], "marked": [],
+      "texts": {
+        "en": "The party starts at six. Sofie must not sit next to Jonass under any circumstances.",
+        "de": "Die Feier beginnt um sechs. Sofie darf auf keinen Fall neben Jonass sitzen.",
+        "fr": "La fête commence à six heures. Sofie ne doit en aucun cas s'asseoir à côté de Jonass.",
+        "es": "La fiesta empieza a las seis. Sofie no debe sentarse de ninguna manera al lado de Jonass.",
+        "pt": "A festa começa às seis. A Sofie não pode de maneira nenhuma sentar-se ao lado do Jonass.",
+        "zh": "聚会六点开始。Sofie绝对不能坐在Jonass旁边。"
+      }
+    },
+    {
+      "id": "pronoun", "tests": "pronoun + strong negative",
+      "expected": [["Paul", "not_next_to", "Tom", "strong"]], "marked": [],
+      "texts": {
+        "en": "Paul gets along with everyone, but he really cannot stand sitting next to Tom.",
+        "de": "Paul versteht sich mit allen, aber neben Tom zu sitzen kann er wirklich nicht ausstehen.",
+        "fr": "Paul s'entend avec tout le monde, mais il ne supporte vraiment pas d'être assis à côté de Tom.",
+        "es": "Paul se lleva bien con todos, pero de verdad no soporta sentarse al lado de Tom.",
+        "pt": "O Paul dá-se bem com toda a gente, mas não suporta mesmo sentar-se ao lado do Tom.",
+        "zh": "Paul和谁都合得来，但他实在受不了坐在Tom旁边。"
+      }
+    },
+    {
+      "id": "inexpressible", "tests": "wish without a matching relation -> marked",
+      "expected": [], "marked": [1],
+      "texts": {
+        "en": "Lukas needs a seat near the exit.",
+        "de": "Lukas braucht einen Platz in der Nähe des Ausgangs.",
+        "fr": "Lukas a besoin d'une place près de la sortie.",
+        "es": "Lukas necesita un asiento cerca de la salida.",
+        "pt": "O Lukas precisa de um lugar perto da saída.",
+        "zh": "Lukas需要一个靠近出口的座位。"
+      }
+    },
+    {
+      "id": "no_wish", "tests": "name without a wish -> no rule, not marked",
+      "expected": [], "marked": [],
+      "texts": {
+        "en": "Max is the host and gives a short speech.",
+        "de": "Max ist der Gastgeber und hält eine kurze Rede.",
+        "fr": "Max est l'hôte et fait un court discours.",
+        "es": "Max es el anfitrión y da un breve discurso.",
+        "pt": "O Max é o anfitrião e faz um pequeno discurso.",
+        "zh": "Max是主人，会做一个简短的致辞。"
+      }
+    },
+    {
+      "id": "direction", "tests": "who wants what: only Anna has a wish",
+      "expected": [["Anna", "next_to", "Emma", "normal"]], "marked": [],
+      "texts": {
+        "en": "Emma does not mind where she sits, but Anna wants to sit next to her.",
+        "de": "Emma ist es egal, wo sie sitzt, aber Anna möchte neben ihr sitzen.",
+        "fr": "Peu importe à Emma où elle s'assoit, mais Anna veut s'asseoir à côté d'elle.",
+        "es": "A Emma le da igual dónde sentarse, pero Anna quiere sentarse a su lado.",
+        "pt": "À Emma tanto faz onde se senta, mas a Anna quer sentar-se ao lado dela.",
+        "zh": "Emma坐哪儿都无所谓，但Anna想坐在她旁边。"
+      }
+    },
+    {
+      "id": "unknown_name", "tests": "name not on the list -> rule rejected, sentence marked",
+      "expected": [], "marked": [1],
+      "texts": {
+        "en": "Anna wants to sit next to Bob.",
+        "de": "Anna möchte neben Bob sitzen.",
+        "fr": "Anna veut s'asseoir à côté de Bob.",
+        "es": "Anna quiere sentarse al lado de Bob.",
+        "pt": "A Anna quer sentar-se ao lado do Bob.",
+        "zh": "Anna想坐在Bob旁边。"
+      }
+    }
+  ]
+}
