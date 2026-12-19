@@ -19,6 +19,18 @@ import numpy as np
 from relations import DIFFERENT_TABLE, NEXT_TO, NOT_NEXT_TO, RELATIONS, SAME_TABLE, SIT_ALONE
 
 EPSILON = 1e-9  # a move must improve the score by more than this to count
+
+
+class SearchCancelled(Exception):
+    """The user cancelled the search."""
+
+
+def _never():
+    return False
+
+
+def _ignore(fraction):
+    pass
 # Weight per relation type (later: settings). Negative wishes count a little more.
 RELATION_WEIGHTS = {"next_to": 1.0, "not_next_to": 1.1, "same_table": 1.0, "different_table": 1.1, "sit_alone": 1.0}
 WEIGHTS = np.array([RELATION_WEIGHTS[r] for r in RELATIONS])  # in the order of M's last axis
@@ -48,74 +60,147 @@ def total_score(M, room, seat_of, placed=None):
     return float(scores.sum())
 
 
+def pair_weights(M):
+    """Fold every pair's wishes (both directions, weighted) into symmetric (N, N, 5) weights.
+
+    The total score is a sum over pairs of people plus a constant per sit_alone wish
+    (s * (1 - crowding) = s - sum of s * crowd over the others). So seating or moving one
+    person only changes the pairs that person is part of, and only those are rescored.
+    Returns (P, alone): P[a, b] = [next_to, not_next_to, same_table, different_table, crowd]
+    weights of the pair, alone[a] = a's weighted sit_alone strength (the constant).
+    """
+    n = M.shape[0]
+    W = M * WEIGHTS
+    everyone = np.arange(n)
+    alone = W[everyone, everyone, SIT_ALONE]
+    P = W + W.transpose(1, 0, 2)
+    P[:, :, SIT_ALONE] = alone[:, None] + alone[None, :]
+    P[everyone, everyone] = 0
+    return P, alone
+
+
+def seat_factors(room):
+    """(5, S, S): what one unit of each pair weight is worth for two people in seats s and t."""
+    same, k = room.same_table, room.k
+    return np.stack([room.g, room.h, np.where(same, 1, -k), np.where(same, -k, 1), -room.crowd])
+
+
+def pair_values(P, F, person, seats, others, other_seats):
+    """Score of each pair (person, other), with `person` at each of `seats`.
+
+    Shape (len(seats), len(others)). The constant of a sit_alone wish is not included.
+    """
+    s, t = np.asarray(seats)[:, None], np.asarray(other_seats)[None, :]
+    return np.einsum("cr,rsc->sc", P[person, others], F[:, s, t])
+
+
 def greedy_start(M, room, rng):
     """Place people one by one, each at the free seat that scores best so far.
 
     The next person is the one with the strongest wishes (both directions)
     towards the people already placed; ties are broken at random.
+    Only the new person's pairs with already placed people are scored.
     """
     n = M.shape[0]
+    P, _ = pair_weights(M)
+    F = seat_factors(room)
     connection = M.sum(axis=2)
     connection = connection + connection.T
     seat_of = np.zeros(n, dtype=int)
     placed = np.zeros(n, dtype=bool)
-    free = set(range(room.n_seats))
+    free = np.ones(room.n_seats, dtype=bool)
 
     while not placed.all():
         strength = connection[:, placed].sum(axis=1)
         strength[placed] = -1
         person = rng.choice(np.flatnonzero(strength == strength.max()))
-        placed[person] = True
 
-        best_seat, best_value = None, -np.inf
-        for seat in rng.permutation(sorted(free)):
-            seat_of[person] = seat
-            value = total_score(M, room, seat_of, placed)
-            if value > best_value:
-                best_seat, best_value = seat, value
-        seat_of[person] = best_seat
-        free.remove(best_seat)
+        candidates = rng.permutation(np.flatnonzero(free))  # random order breaks ties at random
+        others = np.flatnonzero(placed)
+        values = pair_values(P, F, person, candidates, others, seat_of[others]).sum(axis=1)
+        seat_of[person] = candidates[np.argmax(values)]
+        placed[person] = True
+        free[seat_of[person]] = False
     return seat_of
 
 
-def improve(M, room, seat_of, max_passes=100):
-    """Move people to other seats (swapping with whoever sits there) while the score strictly improves."""
+def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore):
+    """Move each person to their best seat (swapping with whoever sits there) while the score strictly improves.
+
+    A move only changes the pairs of the one or two people who move, so for each person
+    the change is computed for all target seats at once from those pairs only.
+    Q[a, c] holds the current score of pair (a, c) and is updated after each move.
+    """
+    P, _ = pair_weights(M)
+    F = seat_factors(room)
+    n, seats = len(seat_of), np.arange(room.n_seats)
     seat_of = seat_of.copy()
     person_at = np.full(room.n_seats, -1)
-    person_at[seat_of] = np.arange(len(seat_of))
-    current = total_score(M, room, seat_of)
+    person_at[seat_of] = np.arange(n)
+    Q = np.einsum("acr,rac->ac", P, F[:, seat_of][:, :, seat_of])
 
-    for _ in range(max_passes):
+    def pair_at(a, bs, sa, sb):
+        """Score of pairs (a, b) for each b in bs, with a at seats sa and b at seats sb (elementwise)."""
+        sa, sb = np.broadcast_arrays(sa, sb, bs)[:2]
+        return np.einsum("br,rb->b", P[a, bs], F[:, sa, sb])
+
+    for done_passes in range(max_passes):
         improved = False
-        for a in range(len(seat_of)):
-            for target in range(room.n_seats):
-                source, b = seat_of[a], person_at[target]
-                if target == source:
-                    continue
-                seat_of[a] = target
-                if b >= 0:
-                    seat_of[b] = source
-                value = total_score(M, room, seat_of)
-                if value > current + EPSILON:
-                    current, improved = value, True
-                    person_at[target], person_at[source] = a, b
-                else:  # undo the move
-                    seat_of[a] = source
-                    if b >= 0:
-                        seat_of[b] = target
+        for a in range(n):
+            if cancel():
+                raise SearchCancelled
+            # The number of passes isn't known in advance: each pass fills half of the remaining bar.
+            progress(1 - 0.5 ** (done_passes + a / n))
+            source = seat_of[a]
+            current = Q.sum(axis=1)
+            # a's pairs with everyone, for a at every seat (others where they sit now)
+            a_at = np.einsum("cr,rtc->t", P[a], F[:, :, seat_of])
+            delta = a_at - current[a]
+            # seats with someone: that person b moves to a's seat (swap)
+            taken = np.flatnonzero((person_at >= 0) & (seats != source))
+            b = person_at[taken]
+            b_at_source = np.einsum("bcr,rc->b", P[b], F[:, source, seat_of])
+            delta[taken] += (b_at_source - current[b] + Q[a, b]
+                             - pair_at(a, b, taken, taken) - pair_at(a, b, source, source)
+                             + pair_at(a, b, taken, source))
+            delta[source] = 0
+            target = int(np.argmax(delta))
+            if delta[target] <= EPSILON:
+                continue
+            improved = True
+            other = person_at[target]
+            seat_of[a] = target
+            person_at[target], person_at[source] = a, other
+            if other >= 0:
+                seat_of[other] = source
+            for moved in (a, other):
+                if moved >= 0:
+                    Q[moved] = pair_at(moved, np.arange(n), seat_of[moved], seat_of)
+                    Q[:, moved] = Q[moved]
         if not improved:
             break
-    return seat_of, current
+    return seat_of, total_score(M, room, seat_of)
 
 
-def find_seating(M, room, runs=3, seed=None):
-    """Best seating out of several greedy-start + improvement runs."""
+def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None):
+    """Best seating out of several greedy-start + improvement runs.
+
+    cancel: called often; when it returns True the search stops with SearchCancelled
+            (e.g. threading.Event().is_set from the GUI).
+    progress: called with the finished fraction (0..1) of the whole search.
+    """
     if M.shape[0] > room.n_seats:
         raise ValueError(f"{M.shape[0]} people but only {room.n_seats} seats")
+    cancel = cancel or _never
+    report = progress or _ignore
     rng = np.random.default_rng(seed)
     best_seat_of, best_value = None, -np.inf
-    for _ in range(runs):
-        seat_of, value = improve(M, room, greedy_start(M, room, rng))
+    for run in range(runs):
+        if cancel():
+            raise SearchCancelled
+        start = greedy_start(M, room, rng)
+        seat_of, value = improve(M, room, start, cancel=cancel, progress=lambda f: report((run + f) / runs))
         if value > best_value:
             best_seat_of, best_value = seat_of, value
+    report(1.0)
     return best_seat_of, best_value
