@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 from PyQt6.QtCore import QMimeData, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QDrag, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt6.QtGui import QColor, QDrag, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QApplication, QGraphicsItem, QGraphicsScene, QGraphicsView, QMenu, QMessageBox
 
 from people import all_tags
@@ -17,8 +17,8 @@ from room import rotate
 PX = 100  # pixels per metre
 PERSON_MIME = "application/x-sitzordnung-person"
 CHAIR_RADIUS = 0.2 * PX
-BLOCK_LENGTH, BLOCK_HEIGHT = 115, 22
-LOCK_SIZE = 14
+LOCK_SIZE = 12
+PAD = 3  # padding inside a name block
 HANDLE = 8  # size of a resize handle in pixels
 ROTATE_GAP = 40  # distance of the rotation handle from the table
 MIN_SIZE = 0.3  # metres
@@ -61,81 +61,102 @@ def draw_lock(painter, rect, locked):
     painter.restore()
 
 
-class SeatItem(QGraphicsItem):
-    """One chair, plus the name block of whoever sits there. Counter-rotated against its table,
-    then turned so the block points away from the table (text never upside down)."""
+def name_lines(name):
+    """("Richard P.", "Feynman"): first name (+ middle initials) above the last name."""
+    parts = short_name(name).split()
+    return (" ".join(parts[:-1]), parts[-1]) if len(parts) > 1 else (name,)
 
-    def __init__(self, view, table_item, chair, local, outward_deg, overlapping):
-        super().__init__(table_item)
-        self.view, self.table_item, self.chair = view, table_item, chair
+
+class SeatItem(QGraphicsItem):
+    """One chair, and the name block of whoever sits there, drawn on top of the chair.
+    A top-level item (not a child of its table) so name blocks are always above every table;
+    the table moves its seats along while it is dragged or rotated. Text is always horizontal."""
+
+    def __init__(self, view, table_item, chair, local, overlapping):
+        super().__init__()
+        self.view, self.table_item, self.chair, self.local = view, table_item, chair, local
         self.overlapping = overlapping
-        self.setPos(local)
-        flip = not -90 <= outward_deg <= 90  # pointing left: turn 180 degrees and draw to the left
-        self.side = -1 if flip else 1
-        self.setRotation(table_item.spec.rotation - outward_deg + (180 if flip else 0))
+        self.setZValue(10)
         self.setAcceptDrops(True)
-        self.setAcceptHoverEvents(True)
         self.press = None
         self.drop_hover = False
+        self.name = self.person()
+        self.font = QFont("Sans")
+        self.font.setPixelSize(11)
+        self._layout()
 
-    # geometry: chair at the origin, block from CHAIR_RADIUS outward (+x, or -x when flipped)
-    def block_rect(self):
-        start = CHAIR_RADIUS + 3
-        x = start if self.side > 0 else -start - BLOCK_LENGTH
-        return QRectF(x, -BLOCK_HEIGHT / 2, BLOCK_LENGTH, BLOCK_HEIGHT)
+    def _layout(self):
+        """Block = [number. | first line / last line | lock], centred on the chair."""
+        if not self.name:
+            self.block = QRectF()
+            return
+        metrics = QFontMetricsF(self.font)
+        self.lines = name_lines(self.name)
+        self.number = f"{self.chair + 1}."
+        self.number_w = metrics.horizontalAdvance(self.number)
+        text_w = max(metrics.horizontalAdvance(line) for line in self.lines)
+        self.line_h = metrics.height()
+        lock = LOCK_SIZE + PAD if self.view.show_locks else 0
+        width = PAD + self.number_w + PAD + text_w + lock + PAD
+        height = max(len(self.lines) * self.line_h, LOCK_SIZE) + 2 * PAD
+        self.block = QRectF(-width / 2, -height / 2, width, height)
 
     def lock_rect(self):
-        block = self.block_rect()
-        x = block.right() - LOCK_SIZE - 3 if self.side > 0 else block.left() + 3
-        return QRectF(x, -LOCK_SIZE / 2, LOCK_SIZE, LOCK_SIZE)
+        return QRectF(self.block.right() - PAD - LOCK_SIZE, -LOCK_SIZE / 2, LOCK_SIZE, LOCK_SIZE)
 
     def boundingRect(self):
         chair = QRectF(-CHAIR_RADIUS, -CHAIR_RADIUS, 2 * CHAIR_RADIUS, 2 * CHAIR_RADIUS)
-        return chair.united(self.block_rect()).adjusted(-2, -2, 2, 2)
+        return chair.united(self.block).adjusted(-3, -3, 3, 3)
 
     def shape(self):
         path = QPainterPath()
         path.addEllipse(QPointF(0, 0), CHAIR_RADIUS, CHAIR_RADIUS)
-        if self.person():
-            path.addRect(self.block_rect())
+        if self.name:
+            path.addRect(self.block)
         return path
 
     def person(self):
         return self.view.project.person_at(self.table_item.spec.id, self.chair)
 
+    def follow_table(self):
+        self.setPos(self.table_item.mapToScene(self.local))
+
     def paint(self, painter, option, widget=None):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         edge = QPen(QColor("#d00000"), 3) if self.overlapping else QPen(QColor("#666"), 1)
-        painter.setPen(edge)
-        painter.setBrush(QColor("#ffe08a") if self.drop_hover else QColor("#d9d9d9"))
-        painter.drawEllipse(QPointF(0, 0), CHAIR_RADIUS, CHAIR_RADIUS)
-        painter.setPen(QColor("#555"))
-        painter.setFont(QFont("Sans", 7))
-        painter.drawText(QRectF(-CHAIR_RADIUS, -CHAIR_RADIUS, 2 * CHAIR_RADIUS, 2 * CHAIR_RADIUS),
-                         Qt.AlignmentFlag.AlignCenter, str(self.chair + 1))
-        name = self.person()
-        if not name:
+        if not self.name:
+            painter.setPen(edge)
+            painter.setBrush(QColor("#ffe08a") if self.drop_hover else QColor("#d9d9d9"))
+            painter.drawEllipse(QPointF(0, 0), CHAIR_RADIUS, CHAIR_RADIUS)
+            painter.setPen(QColor("#555"))
+            painter.setFont(QFont("Sans", 7))
+            painter.drawText(QRectF(-CHAIR_RADIUS, -CHAIR_RADIUS, 2 * CHAIR_RADIUS, 2 * CHAIR_RADIUS),
+                             Qt.AlignmentFlag.AlignCenter, str(self.chair + 1))
             return
-        person = self.view.project.person(name)
-        block = self.block_rect()
+        person = self.view.project.person(self.name)
+        block = self.block
         colors = [self.view.colors[t] for t in person.tags if t in self.view.colors] or [QColor(NO_TAG_COLOR)]
-        stripe = block.height() / len(colors)  # several tags: horizontal stripes
+        stripe = block.width() / len(colors)  # several tags: vertical stripes side by side
         painter.setPen(Qt.PenStyle.NoPen)
         for i, color in enumerate(colors):
-            painter.setBrush(color)
-            painter.drawRect(QRectF(block.left(), block.top() + i * stripe, block.width(), stripe))
-        painter.setPen(QPen(QColor("#222"), 2 if person.locked else 1))
+            painter.setBrush(QColor("#ffe08a") if self.drop_hover else color)
+            painter.drawRect(QRectF(block.left() + i * stripe, block.top(), stripe, block.height()))
+        if self.overlapping:
+            painter.setPen(edge)
+        else:
+            painter.setPen(QPen(QColor("#222"), 2 if person.locked else 1))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(block)
-        text_rect = block.adjusted(4, 0, -(LOCK_SIZE + 6) if self.view.show_locks else -4, 0)
-        if self.side < 0 and self.view.show_locks:
-            text_rect = block.adjusted(LOCK_SIZE + 6, 0, -4, 0)
         painter.setPen(QColor("#111"))
-        font = QFont("Sans")
-        font.setPixelSize(11)
-        painter.setFont(font)
-        text = painter.fontMetrics().elidedText(short_name(name), Qt.TextElideMode.ElideRight, int(text_rect.width()))
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+        painter.setFont(self.font)
+        x = block.left() + PAD
+        painter.drawText(QRectF(x, block.top(), self.number_w, block.height()),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.number)
+        x += self.number_w + PAD
+        top = -len(self.lines) * self.line_h / 2
+        for i, line in enumerate(self.lines):
+            painter.drawText(QRectF(x, top + i * self.line_h, block.right() - x, self.line_h),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, line)
         if self.view.show_locks:
             draw_lock(painter, self.lock_rect(), person.locked)
 
@@ -167,7 +188,7 @@ class SeatItem(QGraphicsItem):
             return
         self.press = None
         name = self.person()
-        if name and self.view.show_locks and self.lock_rect().contains(event.pos()):
+        if name and self.view.show_locks and self.lock_rect().adjusted(-3, -3, 3, 3).contains(event.pos()):
             person = self.view.project.person(name)
             person.locked = not person.locked
             self.view.commit()
@@ -220,7 +241,8 @@ class TableItem(QGraphicsItem):
         self.view, self.spec = view, spec
         self.setPos(to_scene(spec.x, spec.y))
         self.setRotation(-spec.rotation)
-        self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable | QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
+        self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable | QGraphicsItem.GraphicsItemFlag.ItemIsMovable
+                      | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
         self.setZValue(0)
         if table.corners is not None:
             self.outline = QPolygonF([QPointF(x * PX, -y * PX) for x, y in table.corners])
@@ -232,9 +254,21 @@ class TableItem(QGraphicsItem):
         self.half = QPointF(spec.length * PX / 2, (spec.length if spec.shape == "round" else spec.width) * PX / 2)
         self.mode, self.preview = None, None  # ("rotate",) / ("resize", sx, sy) while dragging a handle
         local = rotate(table.chairs - table.centre, -spec.rotation)  # chairs in the unrotated frame
-        for chair, (lx, ly) in enumerate(local):
-            outward = math.degrees(math.atan2(*(table.chairs[chair] - table.centre)[::-1]))  # room angle
-            SeatItem(view, self, chair, QPointF(lx * PX, -ly * PX), outward, (spec.id, chair) in overlaps)
+        self.seat_items = [SeatItem(view, self, chair, QPointF(lx * PX, -ly * PX), (spec.id, chair) in overlaps)
+                           for chair, (lx, ly) in enumerate(local)]
+
+    def add_to(self, scene):
+        scene.addItem(self)
+        for seat in self.seat_items:
+            scene.addItem(seat)
+            seat.follow_table()
+
+    def itemChange(self, change, value):
+        if change in (QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged,
+                      QGraphicsItem.GraphicsItemChange.ItemRotationHasChanged):
+            for seat in getattr(self, "seat_items", []):
+                seat.follow_table()
+        return super().itemChange(change, value)
 
     def box(self):
         if self.preview is not None and self.mode[0] == "resize":
@@ -281,7 +315,11 @@ class TableItem(QGraphicsItem):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(TABLE_EDGE, 2))
         painter.setBrush(TABLE_FILL)
+        painter.save()
+        box = self.box()  # while resizing: the preview size, so nothing is drawn outside boundingRect
+        painter.scale(box.width() / (2 * self.half.x()), box.height() / (2 * self.half.y()))
         painter.drawPath(self.body())
+        painter.restore()
         size = max(12, min(self.half.x(), self.half.y()) * 0.9)
         font = QFont("Sans")
         font.setPixelSize(int(size))
@@ -289,8 +327,7 @@ class TableItem(QGraphicsItem):
         painter.setFont(font)
         painter.setPen(QColor(122, 106, 79, 170))
         painter.save()  # keep the number upright, whatever the table's rotation
-        painter.rotate(self.spec.rotation)
-        box = self.box()
+        painter.rotate(-self.rotation())
         painter.drawText(QRectF(-box.width(), -box.height(), 2 * box.width(), 2 * box.height()),
                          Qt.AlignmentFlag.AlignCenter, str(self.spec.number))
         painter.restore()
@@ -402,7 +439,7 @@ class RoomView(QGraphicsView):
         self.colors = tag_colors(all_tags(self.project.people))
         for spec, table in zip(self.project.tables, built):
             item = TableItem(self, spec, table, overlaps)
-            self.scene().addItem(item)
+            item.add_to(self.scene())
             item.setSelected(spec.id in selected)
         if not built:
             hint = self.scene().addText("Press + (bottom left) to add a table")

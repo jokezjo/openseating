@@ -25,6 +25,29 @@ VERSION = 1
 SHAPES = ["rect", "round", "oval"]
 
 
+
+def pretty_json(value, indent=0):
+    """Indented JSON like json.dumps(indent=2), but each record (a list that is not just a list of
+    lists, e.g. one person ["Anna", ["student"], 0]) stays on one line."""
+    def depth(v):
+        if isinstance(v, dict):
+            return 99
+        return 1 + max((depth(x) for x in v), default=0) if isinstance(v, list) else 0
+
+    if not isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list) and (depth(value) <= 1 or (depth(value) == 2 and not all(isinstance(x, list) for x in value))):
+        return "[" + ", ".join(pretty_json(x) for x in value) + "]"
+    if not value:
+        return "{}" if isinstance(value, dict) else "[]"
+    pad = " " * (indent + 2)
+    if isinstance(value, dict):
+        lines = [pad + json.dumps(k, ensure_ascii=False) + ": " + pretty_json(v, indent + 2) for k, v in value.items()]
+        return "{\n" + ",\n".join(lines) + "\n" + " " * indent + "}"
+    lines = [pad + pretty_json(v, indent + 2) for v in value]
+    return "[\n" + ",\n".join(lines) + "\n" + " " * indent + "]"
+
+
 @dataclass
 class TableSpec:
     """What the user edits about a table; build() turns it into a room.Table.
@@ -96,6 +119,12 @@ class Project:
     def unseat(self, name):
         self.seat_of.pop(name, None)
         self.person(name).locked = False  # a lock only means something on a seat
+
+    def empty_all_seats(self):
+        """Unseat everyone; locks are dropped too (a lock only means something on a seat)."""
+        self.seat_of.clear()
+        for person in self.people:
+            person.locked = False
 
     def unseated(self):
         return [p.name for p in self.people if p.name not in self.seat_of]
@@ -194,7 +223,7 @@ class Project:
                 "rules": [[r.person, r.relation, r.partner, r.strength, r.sentences, r.notes] for r in ext["rules"]],
                 "marked": sorted(ext["marked"]), "rejected": ext["rejected"],
             }
-        return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        return pretty_json(data) + "\n"
 
     @classmethod
     def from_json(cls, text):
