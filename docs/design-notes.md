@@ -134,3 +134,16 @@ Model choice: benchmark of Qwen3-4B-Instruct-2507, Qwen3-1.7B, Gemma 3 4B, Llama
 - **Focus point**: name, position (metres), and per selector (a tag, `everyone`, or `all tags` minus excluded tags) a mode (`close_to` / `far_from`) and a strength. A point without selectors affects nobody. Distance = metres / 0.6; close = s · e^(−d/τ), far = s · (1 − e^(−d/τ)): never negative, flattening out. Focus scores form a people × seats table U, recomputed on "Apply".
 - **Text**: the model also gets the tag list and focus point names. Names win over tags (a hint is shown when a tag is spelled like a name). "Left", "front" etc. only work as named focus points; otherwise the sentence is marked.
 - Model choice: Qwen3.5-4B (benchmark, prompt v2).
+
+## GUI (PyQt6, part 1)
+
+Run: `.venv/bin/python gui.py [session.json]`. Example: `examples/demo.json`, names in `examples/names.txt`.
+
+- **Files:** `project.py` holds the data model and save/load (no Qt in it). `room_view.py` draws the room, `people_panel.py` is the people list, `dialogs.py` has the table editor and the person picker, and `gui.py` is the main window and the background worker.
+- **Project** (`project.py`) is the single source of truth. It holds the people (name, tags, lock), the tables (`TableSpec`: id, number, name, shape, position, size, seats, rotation, anchor), the text, the last extraction, and the seats as `seat_of = {name: (table id, chair)}`. When a table gets fewer chairs, the people on the removed chairs become unseated.
+- **Session file:** JSON with short keys and no spaces. About 1 KB for 16 people and 3 tables. Save is at the top left. Autosave runs every 5 minutes, but only after the first manual save.
+- **Workflow:** "Submit Text" runs the rule extraction (first half of the bar), then the search (second half). It runs in a `QThread`, so the window stays responsive. The red stop button cancels either phase. The extraction streams tokens, which is what makes cancelling and progress possible.
+  - If the text, the names and the tags haven't changed since the last extraction (a hash of all three), the button reads "Recompute Seating" and only the search runs.
+- **Locks:** locked people keep their seat. `find_seating(..., fixed={person: seat})` puts them first and never moves or swaps them. Unlocked pre-seated people are moved freely. A lock only appears on seated people's name blocks.
+- **Name blocks:** first name, middle initials and last name ("Richard P. Feynman"). Colour comes from the tags, with several tags shown as horizontal stripes.
+- **Seat 0 stays stable when moving:** `Table(anchor=...)` remembers where the origin lay when the table was created, so moving a table doesn't renumber its seats.

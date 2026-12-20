@@ -109,8 +109,10 @@ def pair_values(P, F, person, seats, others, other_seats):
     return np.einsum("cr,rsc->sc", P[person, others], F[:, s, t])
 
 
-def greedy_start(M, room, rng, U=None):
+def greedy_start(M, room, rng, U=None, fixed=None):
     """Place people one by one, each at the free seat that scores best so far.
+
+    fixed: {person: seat} placed first and never moved (locked people).
 
     The next person is the one with the strongest wishes (both directions)
     towards the people already placed; ties are broken at random.
@@ -124,6 +126,8 @@ def greedy_start(M, room, rng, U=None):
     seat_of = np.zeros(n, dtype=int)
     placed = np.zeros(n, dtype=bool)
     free = np.ones(room.n_seats, dtype=bool)
+    for person, seat in (fixed or {}).items():
+        seat_of[person], placed[person], free[seat] = seat, True, False
 
     while not placed.all():
         strength = connection[:, placed].sum(axis=1)
@@ -141,8 +145,9 @@ def greedy_start(M, room, rng, U=None):
     return seat_of
 
 
-def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U=None):
+def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U=None, fixed=None):
     """Move each person to their best seat (swapping with whoever sits there) while the score strictly improves.
+    People in `fixed` ({person: seat}) neither move nor get swapped away.
 
     A move only changes the pairs of the one or two people who move, so for each person
     the change is computed for all target seats at once from those pairs only.
@@ -154,6 +159,8 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U
     seat_of = seat_of.copy()
     person_at = np.full(room.n_seats, -1)
     person_at[seat_of] = np.arange(n)
+    locked = np.zeros(n, dtype=bool)
+    locked[list(fixed or {})] = True
     Q = np.einsum("acr,rac->ac", P, F[:, seat_of][:, :, seat_of])
 
     def pair_at(a, bs, sa, sb):
@@ -166,6 +173,8 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U
         for a in range(n):
             if cancel():
                 raise SearchCancelled
+            if locked[a]:
+                continue
             # The number of passes isn't known in advance: each pass fills half of the remaining bar.
             progress(1 - 0.5 ** (done_passes + a / n))
             source = seat_of[a]
@@ -184,6 +193,7 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U
                 delta += U[a] - U[a, source]
                 delta[taken] += U[b, source] - U[b, taken]
             delta[source] = 0
+            delta[seat_of[locked]] = -np.inf  # can't swap with a locked person
             target = int(np.argmax(delta))
             if delta[target] <= EPSILON:
                 continue
@@ -202,12 +212,13 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U
     return seat_of, total_score(M, room, seat_of, U=U)
 
 
-def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None, U=None):
+def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None, U=None, fixed=None):
     """Best seating out of several greedy-start + improvement runs.
 
     cancel: called often; when it returns True the search stops with SearchCancelled
             (e.g. threading.Event().is_set from the GUI).
     progress: called with the finished fraction (0..1) of the whole search.
+    fixed: {person index: seat} of locked people, kept where they are.
     """
     if M.shape[0] > room.n_seats:
         raise ValueError(f"{M.shape[0]} people but only {room.n_seats} seats")
@@ -218,8 +229,8 @@ def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None, U=None)
     for run in range(runs):
         if cancel():
             raise SearchCancelled
-        start = greedy_start(M, room, rng, U)
-        seat_of, value = improve(M, room, start, cancel=cancel, progress=lambda f: report((run + f) / runs), U=U)
+        start = greedy_start(M, room, rng, U, fixed)
+        seat_of, value = improve(M, room, start, cancel=cancel, progress=lambda f: report((run + f) / runs), U=U, fixed=fixed)
         if value > best_value:
             best_seat_of, best_value = seat_of, value
     report(1.0)

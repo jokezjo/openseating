@@ -110,6 +110,10 @@ Sentences:
 {sentences}"""
 
 
+class ExtractionCancelled(Exception):
+    pass
+
+
 @dataclass
 class Rule:
     person: str
@@ -267,25 +271,35 @@ class Extractor:
 
         self.llm = Llama(model_path=str(model_path), n_ctx=n_ctx, n_threads=n_threads, n_gpu_layers=0, verbose=False)
 
-    def ask(self, prompt, n_sentences):
-        reply = self.llm.create_chat_completion(
+    def ask(self, prompt, n_sentences, cancel=None, progress=None):
+        """The LLM's JSON answer. Streams token by token so the caller can cancel
+        (cancel() -> True raises ExtractionCancelled) and see progress (fraction, rough guess)."""
+        expected = 60 + 80 * n_sentences  # typical answer length in tokens, for the progress guess
+        pieces = []
+        for chunk in self.llm.create_chat_completion(
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object", "schema": answer_schema(n_sentences)},
             temperature=0,
             max_tokens=200 + 300 * n_sentences,
-        )
+            stream=True,
+        ):
+            if cancel and cancel():
+                raise ExtractionCancelled
+            pieces.append(chunk["choices"][0]["delta"].get("content") or "")
+            if progress:
+                progress(min(0.99, len(pieces) / expected))
         try:
-            return json.loads(reply["choices"][0]["message"]["content"])
+            return json.loads("".join(pieces))
         except json.JSONDecodeError:  # answer cut off at max_tokens (the model looped)
             return {"rules": [], "sentences": [], "error": "the model's answer was cut off"}
 
-    def extract(self, text, names, tags=(), focus=()):
-        """focus: names of the focus points."""
+    def extract(self, text, names, tags=(), focus=(), cancel=None, progress=None):
+        """focus: names of the focus points. cancel/progress: see ask()."""
         spans = split_sentences(text)
         texts = [text[a:b] for a, b in spans]
         numbered = "\n".join(f"{i + 1}: {t}" for i, t in enumerate(texts))
         prompt = PROMPT.format(names=", ".join(names), tags=", ".join(tags) or "(none)",
                                focus=", ".join(focus) or "(none)", sentences=numbered)
-        raw = self.ask(prompt, len(texts))
+        raw = self.ask(prompt, len(texts), cancel, progress) if texts else {"rules": [], "sentences": []}
         rules, marked, rejected = check(raw, texts, names, tags, focus)
         return Extraction(spans, rules, marked, rejected, raw)

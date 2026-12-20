@@ -58,7 +58,7 @@ class Table:
     origin, then clockwise) and turns with the table when it is rotated.
     """
 
-    def __init__(self, name, centre, seats, corners=None, radii=None, rotation=0, long_sides_only=False):
+    def __init__(self, name, centre, seats, corners=None, radii=None, rotation=0, long_sides_only=False, anchor=None):
         if (corners is None) == (radii is None):
             raise ValueError(f"Table {name}: give either corners or radii")
         self.name = name
@@ -66,6 +66,9 @@ class Table:
         self.seats = seats
         self.rotation = int(round(rotation))
         self.long_sides_only = long_sides_only
+        # Where the room origin lay (relative to the centre) when the table was created: seat 0 is the
+        # seat closest to it. Kept when the table moves, so moving doesn't renumber the seats.
+        self.anchor = -self.centre if anchor is None else np.asarray(anchor, dtype=float)
         self.radii = None if radii is None else np.asarray(radii, dtype=float)
         self.corners = None
         if corners is not None:
@@ -76,22 +79,24 @@ class Table:
                 corners = corners[::-1]
             self.corners = corners
         self.chairs = self._place_chairs()  # (seats, 2) chair centres in room coordinates
+        outline = self.corners if self.corners is not None else [max(self.radii), 0]
+        self.radius = float(np.max(np.linalg.norm(np.atleast_2d(outline), axis=1)))  # centre to farthest edge point
 
     @classmethod
-    def rectangle(cls, name, centre, length, width, seats, rotation=0, long_sides_only=False):
+    def rectangle(cls, name, centre, length, width, seats, rotation=0, long_sides_only=False, anchor=None):
         """A rectangle whose long side lies along x at rotation 0."""
         hx, hy = length / 2, width / 2
         corners = [(-hx, -hy), (-hx, hy), (hx, hy), (hx, -hy)]
-        return cls(name, centre, seats, corners=corners, rotation=rotation, long_sides_only=long_sides_only)
+        return cls(name, centre, seats, corners=corners, rotation=rotation, long_sides_only=long_sides_only, anchor=anchor)
 
     @classmethod
-    def round(cls, name, centre, diameter, seats, rotation=0):
-        return cls(name, centre, seats, radii=(diameter / 2, diameter / 2), rotation=rotation)
+    def round(cls, name, centre, diameter, seats, rotation=0, anchor=None):
+        return cls(name, centre, seats, radii=(diameter / 2, diameter / 2), rotation=rotation, anchor=anchor)
 
     @classmethod
-    def oval(cls, name, centre, length, width, seats, rotation=0):
+    def oval(cls, name, centre, length, width, seats, rotation=0, anchor=None):
         """An oval whose length lies along x at rotation 0."""
-        return cls(name, centre, seats, radii=(length / 2, width / 2), rotation=rotation)
+        return cls(name, centre, seats, radii=(length / 2, width / 2), rotation=rotation, anchor=anchor)
 
     def _outline(self, start_angle):
         """Points on the curved edge, clockwise from the edge point in direction `start_angle`,
@@ -126,14 +131,14 @@ class Table:
             chairs = np.array(chairs).reshape(-1, 2)
         else:
             # Seat 0 faces the room origin, the rest follow clockwise, equally spaced along the edge.
-            to_origin = -self.centre
+            to_origin = self.anchor
             start = np.arctan2(to_origin[1], to_origin[0]) if to_origin.any() else np.radians(225)
             points, walked = self._outline(start)
             targets = walked[-1] * np.arange(self.seats) / self.seats
             chairs = np.column_stack([np.interp(targets, walked, points[:, 0]), np.interp(targets, walked, points[:, 1])])
 
         if len(chairs):  # seat 0 = closest to the origin at rotation 0 (first one on a tie)
-            first = int(np.argmin(np.linalg.norm(chairs + self.centre, axis=1)))
+            first = int(np.argmin(np.linalg.norm(chairs - self.anchor, axis=1)))
             chairs = np.roll(chairs, -first, axis=0)
         return self.centre + rotate(chairs, self.rotation)
 
@@ -159,7 +164,7 @@ class Room:
         self.position = np.concatenate([np.arange(size) for size in sizes]).astype(int)
         self.n_seats = len(self.table_of_seat)
         self.chairs = np.concatenate([table.chairs for table in tables]).reshape(-1, 2)
-        self.overlapping = self._find_overlaps()
+        self.overlapping = find_overlaps(tables)
 
         # Closest pair of seats between every two tables (first pair on a tie).
         first_seat = np.concatenate([[0], np.cumsum(sizes)[:-1]]).astype(int)
@@ -218,19 +223,6 @@ class Room:
         close = np.exp(-d / self.tau)
         return np.stack([close, 1 - close], axis=2)
 
-    def _find_overlaps(self):
-        """Seats whose chair is closer than SEAT_WIDTH to another chair or to another table.
-        A mark, not a constraint: the chairs may be smaller than SEAT_WIDTH."""
-        limit = SEAT_WIDTH - TOLERANCE
-        metres = np.linalg.norm(self.chairs[:, None] - self.chairs[None, :], axis=2)
-        np.fill_diagonal(metres, np.inf)
-        marked = metres.min(axis=1, initial=np.inf) < limit
-        for s in range(self.n_seats):
-            for t, table in enumerate(self.tables):
-                if t != self.table_of_seat[s] and table.distance_to(self.chairs[s]) < limit:
-                    marked[s] = True
-        return np.flatnonzero(marked)
-
     def seat_label(self, seat):
         return f"{self.tables[self.table_of_seat[seat]].name} seat {self.position[seat]}"
 
@@ -241,6 +233,22 @@ class Room:
     def not_next_to_curve(self, d):
         """Mirror of next_to: -k when adjacent, approaching 1 far away."""
         return 1 - (1 + self.k) * np.exp(-(np.asarray(d) - 1) / self.tau)
+
+
+def find_overlaps(tables):
+    """Seats (indices over all tables in order) whose chair is closer than SEAT_WIDTH to another
+    chair or to another table. A mark, not a constraint: the chairs may be smaller than SEAT_WIDTH."""
+    limit = SEAT_WIDTH - TOLERANCE
+    chairs = np.concatenate([t.chairs for t in tables]).reshape(-1, 2) if tables else np.zeros((0, 2))
+    owner = np.repeat(np.arange(len(tables)), [len(t.chairs) for t in tables])
+    metres = np.linalg.norm(chairs[:, None] - chairs[None, :], axis=2)
+    np.fill_diagonal(metres, np.inf)
+    marked = metres.min(axis=1, initial=np.inf) < limit
+    for t, table in enumerate(tables):
+        reach = np.linalg.norm(chairs - table.centre, axis=1) < table.radius + limit  # cheap pre-filter
+        for s in np.flatnonzero(reach & (owner != t) & ~marked):
+            marked[s] = table.distance_to(chairs[s]) < limit
+    return np.flatnonzero(marked)
 
 
 def make_test_room():

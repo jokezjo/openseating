@@ -1,0 +1,16 @@
+Albert Einstein,professor
+Isaac Newton,professor
+Marie Curie,professor,chemistry
+Niels Bohr,professor
+Max Planck,professor
+Lise Meitner,student,chemistry
+Erwin Schrödinger,student
+Werner Heisenberg,student
+Paul Dirac,student
+Richard Phillips Feynman,student
+Emmy Noether,student
+Enrico Fermi,student
+Dorothy Crowfoot Hodgkin,student,chemistry
+Wolfgang Pauli,student
+Chien-Shiung Wu,student
+Satyendra Nath Bose,student

@@ -19,6 +19,7 @@ ALL_TAGS = "all_tags"  # selector on a focus point: everyone with a tag, minus t
 class Person:
     name: str
     tags: list[str] = field(default_factory=list)
+    locked: bool = False  # a locked person keeps their (hand-picked) seat during the search
 
 
 @dataclass
@@ -43,16 +44,28 @@ class FocusPoint:
         return out
 
 
+IMPORT_FORMAT = """One person per line: name, then optional tags, separated by commas.
+Works for .csv and .txt files. A first line "Names,Tags" is skipped.
+
+Anna Schmidt,student
+Max Müller,student,choir
+Prof. Lena Wolf,professor
+Tom Becker"""
+
+
 def load_people(path):
-    """Read people from a CSV with a "Names" column and an optional "Tags" column (tags split by ";")."""
-    with open(path, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+    """Read people from a .csv or .txt file: one per line, "name,tag,tag,..." (see IMPORT_FORMAT).
+    Tags may also be joined by ";" in one cell."""
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.reader(f))
+    if rows and rows[0] and rows[0][0].strip().lower() in ("names", "name"):
+        rows = rows[1:]
     people = []
     for row in rows:
-        name = (row.get("Names") or "").strip()
-        if name:
-            tags = [t.strip() for t in (row.get("Tags") or "").split(";") if t.strip()]
-            people.append(Person(name, tags))
+        cells = [c.strip() for c in row]
+        if cells and cells[0]:
+            tags = [t.strip() for c in cells[1:] for t in c.split(";") if t.strip()]
+            people.append(Person(cells[0], list(dict.fromkeys(tags))))
     names = [p.name for p in people]
     duplicates = {n for n in names if names.count(n) > 1}
     if duplicates:
