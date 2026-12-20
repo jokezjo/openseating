@@ -4,15 +4,20 @@ import sys
 
 import numpy as np
 
-from relations import RELATIONS, build_matrix, find_contradictions, load_names, load_rules
+from people import all_tags, expand_rules, load_people, name_tag_collisions
+from relations import PAIR_RELATIONS, build_matrix, find_contradictions, load_rules
 from room import make_test_room
 from seating import find_seating, wish_scores
 
 
 def main(names_path="nodes.csv", rules_path="rules.csv"):
-    names = load_names(names_path)
-    rules = load_rules(rules_path, names)
-    M = build_matrix(rules, names)
+    people = load_people(names_path)
+    names = [p.name for p in people]
+    for hint in name_tag_collisions(people):
+        print("Hint:", hint)
+    rules = load_rules(rules_path, names, all_tags(people))
+    pair_rules, _ = expand_rules(rules, people)  # focus points need the GUI (no focus rules here)
+    M = build_matrix(pair_rules, names)
     room = make_test_room()
 
     contradictions = find_contradictions(M, names)
@@ -40,10 +45,10 @@ def main(names_path="nodes.csv", rules_path="rules.csv"):
     scores = wish_scores(M, room, seat_of)
     for a, b, r in zip(*np.nonzero(M)):
         if a == b:  # sit_alone
-            print(f"  {names[a]}: {RELATIONS[r]} {M[a, b, r]:g}  score={scores[a, b, r]:+.2f}")
+            print(f"  {names[a]}: {PAIR_RELATIONS[r]} {M[a, b, r]:g}  score={scores[a, b, r]:+.2f}")
             continue
         d = room.distance[seat_of[a], seat_of[b]]
-        print(f"  {names[a]} -> {names[b]}: {RELATIONS[r]} {M[a, b, r]:g}  d={d:.2f}  score={scores[a, b, r]:+.2f}")
+        print(f"  {names[a]} -> {names[b]}: {PAIR_RELATIONS[r]} {M[a, b, r]:g}  d={d:.2f}  score={scores[a, b, r]:+.2f}")
 
 
 if __name__ == "__main__":

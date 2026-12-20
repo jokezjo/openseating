@@ -154,7 +154,7 @@ def test_search_seats_a_mutual_pair_next_to_each_other():
 def test_unknown_names_are_rejected(tmp_path):
     path = tmp_path / "rules.csv"
     path.write_text("A,relation,B,strength\nAnna,next_to,Moritz,3\n")
-    with pytest.raises(ValueError, match="unknown person B"):
+    with pytest.raises(ValueError, match="unknown person or tag B"):
         load_rules(path, NAMES)
 
 

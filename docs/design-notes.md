@@ -126,3 +126,11 @@ Model choice: benchmark of Qwen3-4B-Instruct-2507, Qwen3-1.7B, Gemma 3 4B, Llama
 - Console run: `.venv/bin/python run_slice.py [names.csv] [rules.csv]`
 - Tests: `.venv/bin/python -m pytest test_slice.py`
 - Benchmark: see `bench/README.md`
+
+## Tags and focus points (2026-12-19)
+- **Person** has a name and a list of tags (names CSV: optional `Tags` column, tags separated by `;`).
+- A rule side can be a person, a tag (`tag:student`), `everyone`, or, for `close_to` / `far_from`, a focus point (`focus:stage`). Tag rules are expanded into one rule per person (pair); a person in both groups gets no rule about themselves; rules from several tags add up (both count).
+- **alternating** (tags only): +s whenever a member of one tag sits directly next to a member of the other; each person gains most with the other group on both sides.
+- **Focus point**: name, position (metres), and per selector (a tag, `everyone`, or `all tags` minus excluded tags) a mode (`close_to` / `far_from`) and a strength. A point without selectors affects nobody. Distance = metres / 0.6; close = s · e^(−d/τ), far = s · (1 − e^(−d/τ)): never negative, flattening out. Focus scores form a people × seats table U, recomputed on "Apply".
+- **Text**: the model also gets the tag list and focus point names. Names win over tags (a hint is shown when a tag is spelled like a name). "Left", "front" etc. only work as named focus points; otherwise the sentence is marked.
+- Model choice: Qwen3.5-4B (benchmark, prompt v2).

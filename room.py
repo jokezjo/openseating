@@ -201,6 +201,22 @@ class Room:
         # How much a person in one seat crowds a person in another: 1 when adjacent, fading with distance.
         self.crowd = np.exp(-(self.distance - 1) / self.tau)
         np.fill_diagonal(self.crowd, 0)
+        # Direct neighbours at the same table (for alternating).
+        self.adjacent = self.same_table & np.isclose(self.distance, 1)
+
+    def focus_values(self, points):
+        """(S, P, 2): what close_to / far_from a focus point is worth (per unit of strength) in each seat.
+
+        Distance in steps = metres / SEAT_WIDTH. close_to = e^(-d/tau): 1 at the point, falling to 0.
+        far_from = 1 - e^(-d/tau): 0 at the point, approaching 1. Never negative.
+        Call again ("Apply") after focus points or tables move.
+        """
+        if not len(points):
+            return np.zeros((self.n_seats, 0, 2))
+        positions = np.array([p.position for p in points], dtype=float)
+        d = np.linalg.norm(self.chairs[:, None] - positions[None, :], axis=2) / SEAT_WIDTH
+        close = np.exp(-d / self.tau)
+        return np.stack([close, 1 - close], axis=2)
 
     def _find_overlaps(self):
         """Seats whose chair is closer than SEAT_WIDTH to another chair or to another table.

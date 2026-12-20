@@ -9,6 +9,10 @@ Score of one wish (strength s, distance d between the two seats):
 - different_table: +s if at different tables, else -k * s
 - sit_alone:       s * (1 - crowding), crowding = sum over other seated people of
                    e^(-(d-1)/tau) (1 per neighbour, fading with distance)
+- alternating:     +s if the two sit directly next to each other, else 0 (tag rules only;
+                   each person gains most with members of the other tag on both sides)
+- close_to / far_from a focus point: per person and seat, s * e^(-d/tau) or s * (1 - e^(-d/tau)),
+                   d = metres / 0.6 (never negative); held in U (people x seats), see focus_table
 Each score is then multiplied by its relation's weight (RELATION_WEIGHTS).
 Both directions are scored, so mutual wishes count twice, and opposite wishes
 count against each other: the stronger one wins.
@@ -16,7 +20,7 @@ count against each other: the stronger one wins.
 
 import numpy as np
 
-from relations import DIFFERENT_TABLE, NEXT_TO, NOT_NEXT_TO, RELATIONS, SAME_TABLE, SIT_ALONE
+from relations import ALTERNATING, DIFFERENT_TABLE, NEXT_TO, NOT_NEXT_TO, PAIR_RELATIONS, SAME_TABLE, SIT_ALONE
 
 EPSILON = 1e-9  # a move must improve the score by more than this to count
 
@@ -32,8 +36,8 @@ def _never():
 def _ignore(fraction):
     pass
 # Weight per relation type (later: settings). Negative wishes count a little more.
-RELATION_WEIGHTS = {"next_to": 1.0, "not_next_to": 1.1, "same_table": 1.0, "different_table": 1.1, "sit_alone": 1.0}
-WEIGHTS = np.array([RELATION_WEIGHTS[r] for r in RELATIONS])  # in the order of M's last axis
+RELATION_WEIGHTS = {"next_to": 1.0, "not_next_to": 1.1, "same_table": 1.0, "different_table": 1.1, "sit_alone": 1.0, "alternating": 1.0}
+WEIGHTS = np.array([RELATION_WEIGHTS[r] for r in PAIR_RELATIONS])  # in the order of M's last axis
 
 
 def wish_scores(M, room, seat_of, placed=None):
@@ -49,15 +53,20 @@ def wish_scores(M, room, seat_of, placed=None):
     scores[:, :, DIFFERENT_TABLE] = M[:, :, DIFFERENT_TABLE] * np.where(same, -k, 1)
     crowd = room.crowd[rows, cols] if placed is None else room.crowd[rows, cols] * placed[None, :]
     scores[:, :, SIT_ALONE] = np.diag(np.diag(M[:, :, SIT_ALONE]) * (1 - crowd.sum(axis=1)))
+    scores[:, :, ALTERNATING] = M[:, :, ALTERNATING] * room.adjacent[rows, cols]
     return scores * WEIGHTS
 
 
-def total_score(M, room, seat_of, placed=None):
-    """Sum of all wish scores. With `placed`, only pairs of placed people count."""
+def total_score(M, room, seat_of, placed=None, U=None):
+    """Sum of all wish scores (U: focus scores, people x seats). With `placed`, only placed people count."""
     scores = wish_scores(M, room, seat_of, placed)
     if placed is not None:
         scores = scores * (placed[:, None] & placed[None, :])[:, :, None]
-    return float(scores.sum())
+    total = float(scores.sum())
+    if U is not None:
+        focus = U[np.arange(len(seat_of)), seat_of]
+        total += float(focus.sum() if placed is None else focus[placed].sum())
+    return total
 
 
 def pair_weights(M):
@@ -82,7 +91,13 @@ def pair_weights(M):
 def seat_factors(room):
     """(5, S, S): what one unit of each pair weight is worth for two people in seats s and t."""
     same, k = room.same_table, room.k
-    return np.stack([room.g, room.h, np.where(same, 1, -k), np.where(same, -k, 1), -room.crowd])
+    return np.stack([room.g, room.h, np.where(same, 1, -k), np.where(same, -k, 1), -room.crowd, room.adjacent])
+
+
+def focus_table(W, room, points):
+    """U (people x seats): each person's focus score in each seat. W from relations.build_focus.
+    Recompute ("Apply") when focus points, their tags or the tables change."""
+    return np.einsum("npm,spm->ns", W, room.focus_values(points))
 
 
 def pair_values(P, F, person, seats, others, other_seats):
@@ -94,7 +109,7 @@ def pair_values(P, F, person, seats, others, other_seats):
     return np.einsum("cr,rsc->sc", P[person, others], F[:, s, t])
 
 
-def greedy_start(M, room, rng):
+def greedy_start(M, room, rng, U=None):
     """Place people one by one, each at the free seat that scores best so far.
 
     The next person is the one with the strongest wishes (both directions)
@@ -118,13 +133,15 @@ def greedy_start(M, room, rng):
         candidates = rng.permutation(np.flatnonzero(free))  # random order breaks ties at random
         others = np.flatnonzero(placed)
         values = pair_values(P, F, person, candidates, others, seat_of[others]).sum(axis=1)
+        if U is not None:
+            values = values + U[person, candidates]
         seat_of[person] = candidates[np.argmax(values)]
         placed[person] = True
         free[seat_of[person]] = False
     return seat_of
 
 
-def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore):
+def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U=None):
     """Move each person to their best seat (swapping with whoever sits there) while the score strictly improves.
 
     A move only changes the pairs of the one or two people who move, so for each person
@@ -163,6 +180,9 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore):
             delta[taken] += (b_at_source - current[b] + Q[a, b]
                              - pair_at(a, b, taken, taken) - pair_at(a, b, source, source)
                              + pair_at(a, b, taken, source))
+            if U is not None:  # focus scores depend only on a person's own seat
+                delta += U[a] - U[a, source]
+                delta[taken] += U[b, source] - U[b, taken]
             delta[source] = 0
             target = int(np.argmax(delta))
             if delta[target] <= EPSILON:
@@ -179,10 +199,10 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore):
                     Q[:, moved] = Q[moved]
         if not improved:
             break
-    return seat_of, total_score(M, room, seat_of)
+    return seat_of, total_score(M, room, seat_of, U=U)
 
 
-def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None):
+def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None, U=None):
     """Best seating out of several greedy-start + improvement runs.
 
     cancel: called often; when it returns True the search stops with SearchCancelled
@@ -198,8 +218,8 @@ def find_seating(M, room, runs=3, seed=None, cancel=None, progress=None):
     for run in range(runs):
         if cancel():
             raise SearchCancelled
-        start = greedy_start(M, room, rng)
-        seat_of, value = improve(M, room, start, cancel=cancel, progress=lambda f: report((run + f) / runs))
+        start = greedy_start(M, room, rng, U)
+        seat_of, value = improve(M, room, start, cancel=cancel, progress=lambda f: report((run + f) / runs), U=U)
         if value > best_value:
             best_seat_of, best_value = seat_of, value
     report(1.0)

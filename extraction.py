@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 from rapidfuzz import fuzz, process
 
-from relations import NO_PARTNER, RELATIONS
+from relations import FOCUS_RELATIONS, NO_PARTNER, RELATIONS, TAG_ONLY
 
 # Strength words are mapped by the LLM to a level, the level to a number here.
 STRENGTHS = {"weak": 2, "normal": 3, "strong": 5}
@@ -75,13 +75,18 @@ SCHEMA = {
 PROMPT = """You extract seating wishes from a text for a seating plan. The text can be in any language.
 
 Known people: {names}
+Known tags (groups of people): {tags}
+Known focus points (named spots in the room): {focus}
 
 Relations:
 - next_to: PERSON wants to sit directly next to PARTNER
-- not_next_to: PERSON does not want to sit next to PARTNER
+- not_next_to: PERSON does not want to sit directly next to PARTNER
 - same_table: PERSON wants to be at the same table as PARTNER
-- different_table: PERSON wants to be at a different table than PARTNER
+- different_table: PERSON does not want to be at the same table as PARTNER (also "not share a table", "not at PARTNER's table")
 - sit_alone: PERSON wants as few people around them as possible (partner is null)
+- alternating: members of tag PERSON and tag PARTNER should sit alternately (both must be tags)
+- close_to: PERSON wants to sit close to the focus point PARTNER
+- far_from: PERSON wants to sit far from the focus point PARTNER
 
 Strength of a wish:
 - weak: slight preference ("would rather", "if possible", "ideally")
@@ -89,10 +94,16 @@ Strength of a wish:
 - strong: insistence ("absolutely", "must", "really cannot stand", "under no circumstances")
 
 Instructions:
-- Each rule is one person's wish about one partner. "A and B want to sit together" gives two rules (A about B, and B about A).
-- Pay attention to negation: "does not want to sit next to" is not_next_to.
+- A rule belongs only to the person who HAS the wish. Never add the reverse wish of the partner unless the text says the partner wants it too.
+  "Anna wants to sit next to Max." -> one rule: Anna next_to Max. (No rule for Max.)
+  "Anna and Max both want to sit together." -> two rules: Anna next_to Max, Max next_to Anna.
+- A person who is only mentioned, or who does not mind, gets no rule.
+- Pay attention to negation: "does not want to sit next to" is not_next_to. Seat = next_to / not_next_to, table = same_table / different_table.
+- Use sit_alone only if the text says the person wants to be alone.
 - Resolve pronouns and short follow-up sentences (like "And alone.") to the person they are about, and list every sentence number a rule comes from.
 - Write a name exactly as in the known list if you are sure it means that person; otherwise copy it as written.
+- PERSON and PARTNER may also be a known tag (a group, e.g. "the students" -> the tag "student", in any language or plural) or "everyone" for all people. Write the tag exactly as in the known list.
+- A place in the room (front, left, stage, door) can only be used if it is a known focus point; otherwise the sentence is "unclear".
 - Give every sentence a status: "wish" if you turned its seating wish into rules, "unclear" if it holds a seating wish the relations above cannot express (for example near the door, at the front), "no_wish" if it holds no seating wish.
 
 Sentences:
@@ -147,44 +158,86 @@ def match_name(name, names):
     return None, f"unknown person '{name}'"
 
 
+def resolve(side, names, tags=(), focus=()):
+    """(rule side, note) for a person, tag or focus point from the LLM, or (None, reason).
+
+    Exact matches first, in the order name > tag > focus point (names win over tags);
+    else the most similar of all of them, as a probable misspelling.
+    Tags come back as "tag:<tag>", focus points as "focus:<name>".
+    """
+    candidates = {n: n for n in names}
+    for kind, values in (("tag:", list(tags)), ("focus:", list(focus))):
+        for v in values:
+            candidates.setdefault(v, kind + v)
+    if side.lower() == "everyone":
+        return "everyone", None
+    lowered = {}
+    for key in candidates:  # first spelling wins, so names come before tags and focus points
+        lowered.setdefault(key.lower(), key)
+    if side.lower() in lowered:
+        return candidates[lowered[side.lower()]], None
+    best = process.extractOne(side, list(candidates), scorer=fuzz.ratio, processor=str.lower)
+    if best and best[1] >= NAME_CUTOFF:
+        return candidates[best[0]], f"'{side}' read as '{best[0]}' (possible misspelling)"
+    return None, f"unknown person, tag or focus point '{side}'"
+
+
+def kind(side):
+    if side == "everyone" or side.startswith("tag:"):
+        return "tag"
+    return "focus" if side.startswith("focus:") else "person"
+
+
 def mentions(sentence, name):
     """Whether a known name appears in the sentence as a whole word."""
     return re.search(rf"(?<![a-zà-ÿ]){re.escape(name.lower())}(?![a-zà-ÿ])", sentence.lower()) is not None
 
 
-def check(raw, texts, names):
+def check(raw, texts, names, tags=(), focus=()):
     """Validate the LLM's answer: returns (rules, marked, rejected)."""
     n = len(texts)
     status = {s["id"] - 1: s["status"] for s in raw.get("sentences", []) if 1 <= s["id"] <= n}
+    if "error" in raw:
+        return [], set(range(n)), [raw["error"]]
     merged, rejected, failed, produced = {}, [], set(), set()
 
     for item in raw.get("rules", []):
         cited = sorted({i - 1 for i in item["sentences"] if 1 <= i <= n})
+        relation = item["relation"]
         notes, problem = [], None
-        person, note = match_name(item["person"], names)
+        person, note = resolve(item["person"], names, tags, focus)
         if person is None:
             problem = note
         elif note:
             notes.append(note)
         partner = item["partner"]
-        if item["relation"] in NO_PARTNER:
+        if relation in NO_PARTNER:
             partner = None
         elif not partner:
-            problem = problem or f"{item['relation']} without a partner"
+            problem = problem or f"{relation} without a partner"
         else:
-            partner, note = match_name(partner, names)
+            partner, note = resolve(partner, names, tags, focus)
             if partner is None:
                 problem = problem or note
             elif note:
                 notes.append(note)
-            if partner is not None and partner == person:
-                problem = problem or f"{person} has a wish about themselves"
+        if person is not None and kind(person) == "focus":
+            problem = problem or f"a focus point can't have a wish ({person})"
+        if partner is not None and not problem:
+            if relation in FOCUS_RELATIONS and kind(partner) != "focus":
+                problem = f"{relation} needs a focus point, got {partner}"
+            elif relation not in FOCUS_RELATIONS and kind(partner) == "focus":
+                problem = f"{relation} can't be about a focus point ({partner})"
+            elif relation in TAG_ONLY and not (kind(person) == kind(partner) == "tag"):
+                problem = f"{relation} is only allowed between two tags"
+            elif partner == person and kind(person) == "person":
+                problem = f"{person} has a wish about themselves"
         if problem:
             rejected.append(f"{problem} (sentences {[i + 1 for i in cited]})")
             failed.update(cited)
             continue
 
-        key = (person, item["relation"], partner)
+        key = (person, relation, partner)
         strength = STRENGTHS[item["strength"]]
         if key in merged:  # the same rule twice: keep it once, with the stronger strength
             rule = merged[key]
@@ -192,17 +245,16 @@ def check(raw, texts, names):
             rule.sentences = sorted(set(rule.sentences) | set(cited))
             rule.notes = sorted(set(rule.notes) | set(notes))
         else:
-            merged[key] = Rule(person, item["relation"], partner, strength, cited, notes)
+            merged[key] = Rule(person, relation, partner, strength, cited, notes)
         produced.update(cited)
 
-    if "error" in raw:
-        return [], set(range(n)), [raw["error"]]
     marked = set(failed)
+    known = list(names) + list(tags) + list(focus)
     for i, text in enumerate(texts):
         state = status.get(i)
         if state == "unclear" or (state == "wish" and i not in produced):
             marked.add(i)
-        elif i not in produced and state != "no_wish" and any(mentions(text, name) for name in names):
+        elif i not in produced and state != "no_wish" and any(mentions(text, name) for name in known):
             marked.add(i)
     return list(merged.values()), marked, rejected
 
@@ -227,10 +279,13 @@ class Extractor:
         except json.JSONDecodeError:  # answer cut off at max_tokens (the model looped)
             return {"rules": [], "sentences": [], "error": "the model's answer was cut off"}
 
-    def extract(self, text, names):
+    def extract(self, text, names, tags=(), focus=()):
+        """focus: names of the focus points."""
         spans = split_sentences(text)
         texts = [text[a:b] for a, b in spans]
         numbered = "\n".join(f"{i + 1}: {t}" for i, t in enumerate(texts))
-        raw = self.ask(PROMPT.format(names=", ".join(names), sentences=numbered), len(texts))
-        rules, marked, rejected = check(raw, texts, names)
+        prompt = PROMPT.format(names=", ".join(names), tags=", ".join(tags) or "(none)",
+                               focus=", ".join(focus) or "(none)", sentences=numbered)
+        raw = self.ask(prompt, len(texts))
+        rules, marked, rejected = check(raw, texts, names, tags, focus)
         return Extraction(spans, rules, marked, rejected, raw)
