@@ -1,1 +1,62 @@
-{"v":1,"people":[["Albert Einstein",["professor"],0],["Isaac Newton",["professor"],1],["Marie Curie",["professor","chemistry"],0],["Niels Bohr",["professor"],0],["Max Planck",["professor"],0],["Lise Meitner",["student","chemistry"],0],["Erwin Schrödinger",["student"],0],["Werner Heisenberg",["student"],0],["Paul Dirac",["student"],0],["Richard Phillips Feynman",["student"],0],["Emmy Noether",["student"],0],["Enrico Fermi",["student"],0],["Dorothy Crowfoot Hodgkin",["student","chemistry"],0],["Wolfgang Pauli",["student"],0],["Chien-Shiung Wu",["student"],0],["Satyendra Nath Bose",["student"],0]],"tables":[[1,1,"Table 1","rect",3.088,1.232,1.8,1.8,7,0,0,-2.0,-2.0],[2,2,"Table 2","oval",8.275,2.953,2.102,1.498,6,1,0,-5.0,-2.0],[3,3,"Table 3","oval",3.5,5.0,2.2,1.2,6,20,0,-3.5,-5.0],[4,4,"Table 4","rect",10.011,0.129,8.185,1.2,7,0,0,-2.0,-2.0]],"seats":[[0,4,0],[1,2,2],[2,4,2],[3,2,0],[4,2,4],[5,1,1],[6,3,0],[7,4,6],[8,3,5],[9,4,1],[10,4,3],[11,3,3],[12,2,1],[13,1,5],[14,2,3],[15,2,5]],"text":"Albert Einstein wants to sit next to Marie Curie. Wolfgang Pauli and Paul Dirac must not sit at the same table. Students and professors should alternate. Max Planck would like to dance on the moon.","ext":{"key":"4b58556956071f8c","spans":[[0,49],[50,111],[112,153],[154,197]],"rules":[["Albert Einstein","next_to","Marie Curie",3,[0],[]],["Wolfgang Pauli","different_table","Paul Dirac",5,[1],[]],["tag:student","alternating","tag:professor",3,[2],[]]],"marked":[],"rejected":[]}}
+{
+  "v": 1,
+  "people": [
+    ["Albert Einstein", ["professor"], 0],
+    ["Isaac Newton", ["professor"], 1],
+    ["Marie Curie", ["professor", "chemistry"], 0],
+    ["Niels Bohr", ["professor"], 0],
+    ["Max Planck", ["professor"], 0],
+    ["Lise Meitner", ["student", "chemistry"], 0],
+    ["Erwin Schrödinger", ["student"], 0],
+    ["Werner Heisenberg", ["student"], 0],
+    ["Paul Dirac", ["student"], 0],
+    ["Richard Phillips Feynman", ["student"], 0],
+    ["Emmy Noether", ["student"], 0],
+    ["Enrico Fermi", ["student"], 0],
+    ["Dorothy Crowfoot Hodgkin", ["student", "chemistry"], 0],
+    ["Wolfgang Pauli", ["student"], 0],
+    ["Chien-Shiung Wu", ["student"], 0],
+    ["Satyendra Nath Bose", ["student"], 0]
+  ],
+  "tables": [
+    [1, 1, "Table 1", "rect", 3.088, 1.232, 1.8, 1.8, 7, 0, 0, -2.0, -2.0],
+    [2, 2, "Table 2", "oval", 8.275, 2.953, 2.102, 1.498, 6, 1, 0, -5.0, -2.0],
+    [3, 3, "Table 3", "oval", 3.5, 5.0, 2.2, 1.2, 6, 20, 0, -3.5, -5.0],
+    [4, 4, "Table 4", "rect", 10.011, 0.129, 8.185, 1.2, 7, 0, 0, -2.0, -2.0]
+  ],
+  "seats": [
+    [0, 4, 0],
+    [1, 2, 2],
+    [2, 4, 2],
+    [3, 2, 0],
+    [4, 2, 4],
+    [5, 1, 1],
+    [6, 3, 0],
+    [7, 4, 6],
+    [8, 3, 5],
+    [9, 4, 1],
+    [10, 4, 3],
+    [11, 3, 3],
+    [12, 2, 1],
+    [13, 1, 5],
+    [14, 2, 3],
+    [15, 2, 5]
+  ],
+  "text": "Albert Einstein wants to sit next to Marie Curie. Wolfgang Pauli and Paul Dirac must not sit at the same table. Students and professors should alternate. Max Planck would like to dance on the moon.",
+  "ext": {
+    "key": "4b58556956071f8c",
+    "spans": [
+      [0, 49],
+      [50, 111],
+      [112, 153],
+      [154, 197]
+    ],
+    "rules": [
+      ["Albert Einstein", "next_to", "Marie Curie", 3, [0], []],
+      ["Wolfgang Pauli", "different_table", "Paul Dirac", 5, [1], []],
+      ["tag:student", "alternating", "tag:professor", 3, [2], []]
+    ],
+    "marked": [],
+    "rejected": []
+  }
+}

@@ -273,6 +273,10 @@ class MainWindow(QMainWindow):
         self.room.zoomChanged.connect(self._zoom_moved)
         row.addWidget(add)
         row.addWidget(reset)
+        empty = QPushButton("Empty all seats")
+        empty.setToolTip("Unseat everyone (also locked people)")
+        empty.clicked.connect(self.empty_seats)
+        row.addWidget(empty)
         row.addWidget(QLabel("Zoom"))
         row.addWidget(self.zoom)
         row.addStretch(1)
@@ -345,6 +349,15 @@ class MainWindow(QMainWindow):
         dialog = TableEditor(self, self.project, spec, title)
         if dialog.exec():
             apply_table_edit(self.project, dialog.spec, dialog.chosen, is_new)
+            self.changed()
+
+    def empty_seats(self):
+        if not self.project.seat_of:
+            return
+        answer = QMessageBox.question(self, "Empty all seats",
+                                      f"Unseat all {len(self.project.seat_of)} seated people, locked ones too?")
+        if answer == QMessageBox.StandardButton.Yes:
+            self.project.empty_all_seats()
             self.changed()
 
     def pick_person(self, table_id, chair):

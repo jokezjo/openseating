@@ -25,7 +25,8 @@ def test_session_round_trip(tmp_path):
     loaded = Project.load(path)
     assert loaded.to_json() == project.to_json()
     assert loaded.rules_current()
-    assert ", " not in path.read_text() and ": " not in path.read_text()  # dense separators
+    lines = path.read_text().splitlines()
+    assert any(line.strip().startswith('["A", [], 1]') for line in lines)  # one person per line
 
 
 def test_place_swaps_and_unseats():
