@@ -25,32 +25,40 @@
     [4, 4, "Table 4", "rect", 9.566, 0.751, 8.19, 1.2, 1, 0, 0, -2.0, -2.0]
   ],
   "seats": [
+    [0, 1, 6],
     [1, 2, 2],
-    [3, 2, 0],
+    [2, 1, 0],
+    [3, 1, 3],
     [4, 2, 4],
-    [12, 2, 1],
-    [14, 2, 3],
-    [15, 2, 5],
-    [6, 3, 0],
-    [0, 4, 0],
     [5, 1, 1],
-    [13, 1, 5]
+    [6, 2, 1],
+    [7, 1, 4],
+    [8, 2, 3],
+    [9, 3, 0],
+    [10, 2, 0],
+    [11, 4, 0],
+    [12, 1, 7],
+    [13, 1, 2],
+    [14, 1, 5],
+    [15, 2, 5]
   ],
   "text": "Prof Albert Einstein wants to sit next to Marie Curie. Wolfgang Pauli and Paul Dirac must not sit at the same table. Students and professors should alternate. Max Planck would like to dance on the moon. Pauli must sit next to Meitner.",
   "ext": {
-    "key": "4b58556956071f8c",
+    "key": "2ce958d82bafed33",
     "spans": [
-      [0, 49],
-      [50, 111],
-      [112, 153],
-      [154, 197]
+      [0, 54],
+      [55, 116],
+      [117, 158],
+      [159, 202],
+      [203, 234]
     ],
     "rules": [
-      ["Albert Einstein", "next_to", "Marie Curie", 3, [0], []],
       ["Wolfgang Pauli", "different_table", "Paul Dirac", 5, [1], []],
+      ["Wolfgang Pauli", "next_to", "Lise Meitner", 5, [4], ["'Pauli' read as 'Wolfgang Pauli'", "'Meitner' read as 'Lise Meitner'"]],
+      ["Prof Albert Einstein", "next_to", "Marie Curie", 3, [0], []],
       ["tag:student", "alternating", "tag:professor", 3, [2], []]
     ],
-    "marked": [],
+    "marked": [3],
     "rejected": []
   }
 }

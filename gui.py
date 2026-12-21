@@ -19,13 +19,14 @@ from PySide6.QtCore import QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QSplitter,
-                             QStackedWidget, QStyle,
+                             QStackedWidget,
                              QTabWidget, QTextBrowser, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from dialogs import PersonPicker, TableEditor, apply_table_edit
 from extraction import ExtractionCancelled
 import settings as app_settings
 from i18n import set_language, tr
+from icons import icon, symbol_button
 from settings_dialog import SettingsDialog
 from people import all_tags
 from people_panel import PeoplePanel
@@ -93,34 +94,6 @@ def unload_model():
         _extractor = None
 
 
-def symbol_icon(text):
-    """A toolbar icon from a symbol character (keeps the look consistent without image files)."""
-    pixmap = QPixmap(32, 32)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    font = painter.font()
-    font.setPixelSize(22 if len(text) == 1 else 14)
-    painter.setFont(font)
-    painter.setPen(QApplication.palette().windowText().color())
-    painter.drawText(QRectF(0, 0, 32, 32), Qt.AlignmentFlag.AlignCenter, text)
-    painter.end()
-    return QIcon(pixmap)
-
-
-def stop_icon():
-    pixmap = QPixmap(28, 28)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor("#d32f2f"))
-    painter.drawEllipse(0, 0, 28, 28)
-    painter.setBrush(QColor("white"))
-    painter.drawRect(QRectF(9, 9, 10, 10))
-    painter.end()
-    return QIcon(pixmap)
-
-
 class RulesPanel(QTabWidget):
     """Bottom right: "Text Input" tab, plus "Extracted rules" once text was submitted."""
 
@@ -142,14 +115,15 @@ class RulesPanel(QTabWidget):
         self.bottom = QStackedWidget()
         self.submit = QPushButton(tr("Submit Text"))
         self.submit.clicked.connect(on_submit)
+        self.submit.setToolTip(tr("Turn the text into rules, then compute the seating"))
         running = QWidget()
         row = QHBoxLayout(running)
         row.setContentsMargins(0, 0, 0, 0)
         self.bar = QProgressBar(maximum=1000)
         self.bar.setTextVisible(True)
         self.stop = QToolButton()
-        self.stop.setIcon(stop_icon())
-        self.stop.setIconSize(QSize(28, 28))
+        self.stop.setIcon(icon("stop"))
+        self.stop.setIconSize(QSize(22, 22))
         self.stop.setAutoRaise(True)
         self.stop.clicked.connect(on_stop)
         row.addWidget(self.bar, 1)
@@ -263,13 +237,11 @@ class MainWindow(QMainWindow):
     def _toolbar(self):
         bar = self.addToolBar("File")
         bar.setMovable(False)
-        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        style = self.style().standardIcon
-        P = QStyle.StandardPixmap
-        for icon, tip, key, slot in [(P.SP_DialogOpenButton, tr("Open a seating plan"), QKeySequence.StandardKey.Open, self.open_file),
-                                     (P.SP_DialogSaveButton, tr("Save the seating plan"), QKeySequence.StandardKey.Save, self.save),
-                                     (None, tr("Save in a new file"), QKeySequence.StandardKey.SaveAs, self.save_as)]:
-            action = QAction(style(icon) if icon else symbol_icon("💾+"), tip, self)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        for text, tip, key, slot in [(tr("Open"), tr("Open a seating plan"), QKeySequence.StandardKey.Open, self.open_file),
+                                     (tr("Save"), tr("Save the seating plan"), QKeySequence.StandardKey.Save, self.save),
+                                     (tr("Save as…"), tr("Save in a new file"), QKeySequence.StandardKey.SaveAs, self.save_as)]:
+            action = QAction(text, self)
             action.setShortcut(key)
             action.setToolTip(f"{tip} ({QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)})")
             action.triggered.connect(slot)
@@ -277,44 +249,37 @@ class MainWindow(QMainWindow):
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
-        self.toggle_panel = QAction(symbol_icon("»"), tr("Hide side panel"), self, checkable=True)
+        self.toggle_panel = symbol_button("collapse", tr("Hide side panel"))
+        self.toggle_panel.setCheckable(True)
         self.toggle_panel.toggled.connect(self.set_panel_hidden)
-        bar.addAction(self.toggle_panel)
-        settings_action = QAction(symbol_icon("⚙"), tr("Settings"), self)
-        settings_action.triggered.connect(self.open_settings)
-        bar.addAction(settings_action)
+        bar.addWidget(self.toggle_panel)
+        bar.addWidget(symbol_button("gear", tr("Settings"), self.open_settings))
 
     def _room_controls(self):
         row = QHBoxLayout()
         row.setContentsMargins(4, 2, 4, 4)
-
-        def button(text, tip, slot):
-            b = QToolButton(text=text)
-            b.setFixedSize(32, 32)
-            b.setStyleSheet("font-size: 17px;")
-            b.setToolTip(tip)
-            b.clicked.connect(slot)
-            row.addWidget(b)
-            return b
-
-        button("+", tr("Add a table"), self.add_table)
-        button("⌂", tr("Show the whole room"), self.room.reset_view)
-        button("⌧", tr("Empty all seats") + " – " + tr("Unseat everyone (also locked people)"), self.empty_seats)
+        row.addWidget(symbol_button("plus", tr("Add a table"), self.add_table))
+        row.addWidget(symbol_button("home", tr("Show the whole room"), self.room.reset_view))
+        clear = QPushButton(tr("Clear seats"))
+        clear.setToolTip(tr("Unseat everyone (also locked people)"))
+        clear.clicked.connect(self.empty_seats)
+        row.addWidget(clear)
+        row.addSpacing(12)
         self.zoom = QSlider(Qt.Orientation.Horizontal, minimum=0, maximum=100)
         self.zoom.setFixedWidth(160)
         self.zoom.setToolTip(tr("Zoom (or use the mouse wheel; middle button drag = pan)"))
         self.zoom.valueChanged.connect(lambda v: self.room.set_zoom(0.05 * 100 ** (v / 100)))
         self.room.zoomChanged.connect(self._zoom_moved)
-        magnifier = QLabel("🔍")
-        magnifier.setStyleSheet("font-size: 17px;")
+        magnifier = QLabel()
+        magnifier.setPixmap(icon("zoom").pixmap(20, 20))
         magnifier.setToolTip(self.zoom.toolTip())
         row.addWidget(magnifier)
         row.addWidget(self.zoom)
+        controls = tr("Click a table to move/rotate/resize · double click to edit · Del / Ctrl+C / Ctrl+V")
+        row.addWidget(symbol_button("help", tr("How to use the room") + ": " + controls,
+                                    lambda: QMessageBox.information(self, tr("How to use the room"),
+                                                                    controls.replace(" · ", "\n"))))
         row.addStretch(1)
-        help_label = QLabel("?")
-        help_label.setStyleSheet("font-weight: bold; padding: 0 6px;")
-        help_label.setToolTip(tr("Click a table to move/rotate/resize · double click to edit · Del / Ctrl+C / Ctrl+V"))
-        row.addWidget(help_label)
         return row
 
     def _zoom_moved(self, factor):
@@ -324,8 +289,8 @@ class MainWindow(QMainWindow):
 
     def set_panel_hidden(self, hidden):
         self.right.setVisible(not hidden)
-        self.toggle_panel.setText(tr("Show side panel") if hidden else tr("Hide side panel"))
-        self.toggle_panel.setIcon(symbol_icon("«" if hidden else "»"))
+        self.toggle_panel.setToolTip(tr("Show side panel") if hidden else tr("Hide side panel"))
+        self.toggle_panel.setIcon(icon("expand" if hidden else "collapse"))
 
     # --- state changes
     def load_project(self, project):

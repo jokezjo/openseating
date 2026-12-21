@@ -110,6 +110,33 @@ Sentences:
 {sentences}"""
 
 
+# Appended to the prompt for the second pass. The full text stays in the prompt, so pronouns and
+# follow-up sentences can still be resolved.
+RETRY = """
+
+Your first answer had no rules for sentence(s) {ids}, although they hold a seating wish.
+Answer again for ONLY these sentences: write their rules (citing their numbers) and give each of them a status."""
+
+
+def missed_sentences(raw):
+    """Ids of sentences the model called "wish" but cited in no rule (the model skipped them)."""
+    cited = {i for r in raw.get("rules", []) for i in r.get("sentences", [])}
+    return [s["id"] for s in raw.get("sentences", []) if s.get("status") == "wish" and s.get("id") not in cited]
+
+
+def merge_retry(raw, retry, missing):
+    """First answer + the second pass's rules and statuses for the missed sentences only."""
+    if "error" in retry:
+        return raw
+    wanted = set(missing)
+    rules = raw["rules"] + [r for r in retry.get("rules", []) if wanted & set(r.get("sentences", []))]
+    status = {s["id"]: s for s in raw["sentences"]}
+    for s in retry.get("sentences", []):
+        if s.get("id") in wanted:
+            status[s["id"]] = s
+    return {**raw, "rules": rules, "sentences": list(status.values()), "retried": missing}
+
+
 class ExtractionCancelled(Exception):
     pass
 
@@ -330,5 +357,10 @@ class Extractor:
         prompt = PROMPT.format(names=", ".join(names), tags=", ".join(tags) or "(none)",
                                focus=", ".join(focus) or "(none)", sentences=numbered)
         raw = self.ask(prompt, len(texts), cancel, progress) if texts else {"rules": [], "sentences": []}
+        missing = missed_sentences(raw)
+        if missing and "error" not in raw:  # second pass: ask again, only for the sentences without rules
+            ids = ", ".join(str(i) for i in missing)
+            retry = self.ask(prompt + RETRY.format(ids=ids), len(missing), cancel)
+            raw = merge_retry(raw, retry, missing)
         rules, marked, rejected = check(raw, texts, names, tags, focus)
         return Extraction(spans, rules, marked, rejected, raw)
