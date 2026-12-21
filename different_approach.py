@@ -1,6 +1,6 @@
 import numpy as np
 import ortools
 import networkx
-import PyQt6
+import PySide6
 
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication

@@ -1,15 +1,17 @@
 """People list (top right): import, search by name or tag, edit names and tags, drag onto seats."""
 
-from PyQt6.QtCore import QMimeData, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
+from PySide6.QtCore import QMimeData, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                              QLineEdit, QMenu, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QToolButton,
                              QVBoxLayout, QWidget)
 
-from people import IMPORT_FORMAT, Person, load_people
+from people import Person, load_people
 from room_view import PERSON_MIME
+from i18n import import_format, tr
 
 UNSEATED_BG, UNSEATED_FG = QColor("#ffd8a8"), QColor("#000000")
+EXCLUDED_FG = QColor("#9e9e9e")
 NAME, TAGS, SEAT = range(3)
 
 
@@ -34,16 +36,20 @@ class PeoplePanel(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
 
         top = QHBoxLayout()
-        self.import_button = QPushButton("Import names")
+        self.import_button = QPushButton(tr("Import names"))
         self.import_button.clicked.connect(self.import_names)
         help_button = QToolButton(text="?")
-        help_button.setToolTip("File format")
-        help_button.clicked.connect(lambda: QMessageBox.information(self, "Name file format", IMPORT_FORMAT))
-        self.search = QLineEdit(placeholderText="Search name or tag…")
+        help_button.setToolTip(tr("File format"))
+        help_button.clicked.connect(lambda: QMessageBox.information(self, tr("Name file format"), import_format()))
+        self.search = QLineEdit(placeholderText=tr("Search name or tag…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.apply_filter)
+        add_button = QToolButton(text="+")
+        add_button.setToolTip(tr("Add a person"))
+        add_button.clicked.connect(self.add_person)
         top.addWidget(self.import_button)
         top.addWidget(help_button)
+        top.addWidget(add_button)
         top.addWidget(self.search, 1)
         layout.addLayout(top)
 
@@ -51,7 +57,7 @@ class PeoplePanel(QWidget):
         layout.addWidget(self.count)
 
         self.table = PeopleTable(0, 3)
-        self.table.setHorizontalHeaderLabels(["Name", "Tags (comma separated)", "Seat"])
+        self.table.setHorizontalHeaderLabels([tr("Name"), tr("Tags (comma separated)"), tr("Seat")])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(NAME, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(TAGS, QHeaderView.ResizeMode.Stretch)
@@ -77,19 +83,26 @@ class PeoplePanel(QWidget):
         self.table.setRowCount(len(project.people))
         for row, person in enumerate(project.people):
             seat = project.seat_of.get(person.name)
-            seat_text = f"{labels[seat[0]].number} · seat {seat[1] + 1}" if seat else "not seated"
+            seat_text = (tr("{table} · seat {seat}", table=labels[seat[0]].number, seat=seat[1] + 1) if seat
+                         else tr("excluded") if person.excluded else tr("not seated"))
             cells = [QTableWidgetItem(person.name), QTableWidgetItem(", ".join(person.tags)),
                      QTableWidgetItem(seat_text)]
             cells[SEAT].setFlags(cells[SEAT].flags() & ~Qt.ItemFlag.ItemIsEditable)
             for col, item in enumerate(cells):
-                if not seat:
+                if person.excluded:
+                    item.setForeground(EXCLUDED_FG)
+                    item.setToolTip(tr("Excluded from seating (right click to include)"))
+                elif not seat:
                     item.setBackground(UNSEATED_BG)
                     item.setForeground(UNSEATED_FG)
-                    item.setToolTip("Not seated")
+                    item.setToolTip(tr("Not seated"))
                 self.table.setItem(row, col, item)
         unseated = len(project.unseated())
         seats = sum(t.seats for t in project.tables)
-        self.count.setText(f"{len(project.people)} people · {seats} seats · {unseated} not seated")
+        excluded = len(project.people) - len(project.included())
+        self.count.setText(tr("{people} people · {seats} seats · {unseated} not seated",
+                              people=len(project.people), seats=seats, unseated=unseated)
+                           + (tr(" · {n} excluded", n=excluded) if excluded else ""))
         self.apply_filter()
         self.table.verticalScrollBar().setValue(scroll)
         self.filling = False
@@ -108,7 +121,7 @@ class PeoplePanel(QWidget):
             new = item.text().strip()
             if new != person.name:
                 if not new or new in self.project.names():
-                    QMessageBox.warning(self, "Name", f"'{new}' is empty or already taken.")
+                    QMessageBox.warning(self, tr("Name"), tr("'{name}' is empty or already taken.", name=new))
                 else:
                     self.project.rename(person.name, new)
         elif item.column() == TAGS:
@@ -116,18 +129,18 @@ class PeoplePanel(QWidget):
         self.on_change()
 
     def import_names(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Import names", "", "Name lists (*.csv *.txt);;All files (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Import names"), "", tr("Name lists (*.csv *.txt);;All files (*)"))
         if not path:
             return
         try:
             people = load_people(path)
         except (ValueError, OSError, UnicodeDecodeError) as error:
-            QMessageBox.warning(self, "Import failed", str(error))
+            QMessageBox.warning(self, tr("Import failed"), str(error))
             return
         if self.project.people:
             answer = QMessageBox.question(
-                self, "Import names", "Replace the current list?\n\nYes = replace (seats are cleared), "
-                "No = add the new names to the list.",
+                self, tr("Import names"), tr("Replace the current list?\n\nYes = replace (seats are cleared), "
+                                             "No = add the new names to the list."),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel)
             if answer == QMessageBox.StandardButton.Cancel:
                 return
@@ -138,24 +151,38 @@ class PeoplePanel(QWidget):
         self.project.people.extend(added)
         skipped = len(people) - len(added)
         if skipped:
-            QMessageBox.information(self, "Import", f"{skipped} names were already in the list and were skipped.")
+            QMessageBox.information(self, tr("Import"), tr("{n} names were already in the list and were skipped.", n=skipped))
         self.on_change()
+
+    def add_person(self):
+        name, ok = QInputDialog.getText(self, tr("Add person"), tr("Name:"))
+        name = name.strip()
+        if not (ok and name):
+            return
+        if name in self.project.names():
+            QMessageBox.warning(self, tr("Name"), tr("'{name}' is already in the list.", name=name))
+            return
+        self.project.people.append(Person(name))
+        self.on_change()
+        self.table.scrollToBottom()
 
     def context_menu(self, pos):
         row = self.table.rowAt(pos.y())
+        person = self.project.people[row] if row >= 0 else None
         menu = QMenu(self)
-        add = menu.addAction("Add person")
-        remove = menu.addAction("Delete person") if row >= 0 else None
+        add = menu.addAction(tr("Add person"))
+        exclude = remove = None
+        if person:
+            exclude = menu.addAction(tr("Include in seating") if person.excluded else tr("Exclude from seating"))
+            remove = menu.addAction(tr("Delete person"))
         chosen = menu.exec(self.table.viewport().mapToGlobal(pos))
+        if chosen is None:
+            return
         if chosen is add:
-            name, ok = QInputDialog.getText(self, "Add person", "Name:")
-            name = name.strip()
-            if ok and name:
-                if name in self.project.names():
-                    QMessageBox.warning(self, "Name", f"'{name}' is already in the list.")
-                    return
-                self.project.people.append(Person(name))
-                self.on_change()
-        elif remove is not None and chosen is remove:
-            self.project.remove_person(self.project.people[row].name)
+            self.add_person()
+        elif chosen is exclude:
+            self.project.set_excluded(person.name, not person.excluded)
+            self.on_change()
+        elif chosen is remove:
+            self.project.remove_person(person.name)
             self.on_change()

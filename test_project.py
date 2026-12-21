@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 
 from extraction import Rule
@@ -26,7 +27,7 @@ def test_session_round_trip(tmp_path):
     assert loaded.to_json() == project.to_json()
     assert loaded.rules_current()
     lines = path.read_text().splitlines()
-    assert any(line.strip().startswith('["A", [], 1]') for line in lines)  # one person per line
+    assert any(line.strip().startswith('["A", [], 1, 0]') for line in lines)  # one person per line
 
 
 def test_place_swaps_and_unseats():
@@ -85,3 +86,37 @@ def test_moving_a_table_keeps_seat_numbers():
     spec.x, spec.y = 9, 7
     after = spec.build().chairs - [spec.x, spec.y]
     assert np.allclose(before, after)
+
+
+def test_excluded_people_are_left_out():
+    project = make_project()
+    project.place("A", 1, 0)
+    project.set_excluded("A", True)
+    assert "A" not in project.seat_of and "A" not in project.unseated()
+    project.extraction = {"key": "", "spans": [], "marked": set(), "rejected": [],
+                          "rules": [Rule("A", "next_to", "B", 3, [0], [])]}  # wish by an excluded person
+    M, room, fixed, seat_list = project.search_input()
+    assert M.shape[0] == 7
+    seat_of, _ = find_seating(M, room, seed=0, fixed=fixed)
+    project.apply_seating(seat_of, seat_list)
+    assert "A" not in project.seat_of and len(project.seat_of) == 7
+    project.place("A", 1, 0)  # seating by hand includes again
+    assert not project.person("A").excluded
+
+
+def test_single_chair_bottom_middle():
+    from room import Table
+    for table in (Table.rectangle("r", (3, 3), 2, 1, 1), Table.oval("o", (3, 3), 2, 1, 1),
+                  Table.rectangle("t", (3, 3), 2, 1, 1, rotation=90)):
+        expected = (3, 2.5) if table.name != "t" else (3.5, 3)  # bottom turns right at 90° ccw
+        assert np.allclose(table.chairs[0], expected)
+
+
+def test_renamed_person_in_old_rules_gives_clear_error():
+    project = make_project()
+    project.extraction = {"key": "", "spans": [], "marked": set(), "rejected": [],
+                          "rules": [Rule("A", "next_to", "B", 3, [0], [])]}
+    project.rename("A", "Prof A")
+    with pytest.raises(ValueError, match="'A'"):
+        project.search_input()
+    project.check_room()  # the room itself is fine

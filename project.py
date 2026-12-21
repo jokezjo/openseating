@@ -4,7 +4,7 @@ The GUI only shows and edits a Project; saving, the search and the drawing all r
 
 Session file: dense JSON (no spaces, short keys, coordinates rounded to mm):
   {"v": 1,
-   "people": [[name, [tags], locked], ...],
+   "people": [[name, [tags], locked, excluded], ...],
    "tables": [[id, number, name, shape, x, y, length, width, seats, rotation, long_sides_only, anchor_x, anchor_y], ...],
    "seats":  [[person index, table id, chair], ...],
    "text":   the rule text,
@@ -16,7 +16,8 @@ import json
 import os
 from dataclasses import dataclass, field, replace
 
-from extraction import Rule
+from extraction import Rule, kind
+from i18n import tr
 from people import Person, expand_rules
 from relations import build_matrix
 from room import Room, Table, find_overlaps
@@ -115,6 +116,16 @@ class Project:
             else:
                 self.unseat(other)
         self.seat_of[name] = (table_id, chair)
+        self.person(name).excluded = False  # seating someone by hand brings them back in
+
+    def set_excluded(self, name, excluded):
+        """Excluded people are unseated and the search leaves them out (rules about them are ignored)."""
+        if excluded:
+            self.unseat(name)
+        self.person(name).excluded = excluded
+
+    def included(self):
+        return [p for p in self.people if not p.excluded]
 
     def unseat(self, name):
         self.seat_of.pop(name, None)
@@ -127,7 +138,8 @@ class Project:
             person.locked = False
 
     def unseated(self):
-        return [p.name for p in self.people if p.name not in self.seat_of]
+        """Included people without a seat (excluded people are not counted)."""
+        return [p.name for p in self.included() if p.name not in self.seat_of]
 
     def prune_seats(self):
         """Unseat people whose table is gone or whose chair no longer exists."""
@@ -150,7 +162,7 @@ class Project:
         """A TableSpec with a fresh id and the next free number (not added yet)."""
         next_id = max((t.id for t in self.tables), default=0) + 1
         number = max((t.number for t in self.tables), default=0) + 1
-        return TableSpec(id=next_id, number=number, name=kwargs.pop("name", f"Table {number}"), **kwargs)
+        return TableSpec(id=next_id, number=number, name=kwargs.pop("name", tr("Table {n}", n=number)), **kwargs)
 
     def copy_table(self, spec, dx=0.5, dy=-0.5):
         """A copy of a table, shifted a little, with no one sitting at it."""
@@ -180,28 +192,42 @@ class Project:
     def rules_current(self):
         return self.extraction is not None and self.extraction["key"] == self.extraction_key()
 
+    def check_room(self):
+        """Raise ValueError if the search cannot run: no tables, or more (included) people than seats."""
+        if not self.tables:
+            raise ValueError(tr("Add at least one table first."))
+        n_seats = sum(t.seats for t in self.tables)
+        n_people = len(self.included())
+        if n_people > n_seats:
+            raise ValueError(tr("{people} people but only {seats} seats: add tables or seats.", people=n_people, seats=n_seats))
+
     def search_input(self):
         """(M, room, fixed, seat_list) for seating.find_seating.
         seat_list[i] = (table id, chair) of room seat i; fixed: locked people's room seats."""
-        if not self.tables:
-            raise ValueError("Add at least one table first.")
-        n_seats = sum(t.seats for t in self.tables)
-        if len(self.people) > n_seats:
-            raise ValueError(f"{len(self.people)} people but only {n_seats} seats: add tables or seats.")
-        names = self.names()
+        self.check_room()
+        people = self.included()
+        names = [p.name for p in people]
         rules = [r.as_tuple() for r in self.extraction["rules"]] if self.extraction else []
-        pair_rules, _ = expand_rules(rules, self.people)  # focus points: not in the GUI yet
+        known = set(self.names())
+        for rule in rules:
+            for side in (rule[0], rule[2]):
+                if side is not None and kind(side) == "person" and side not in known:
+                    raise ValueError(tr("The rules mention '{name}', but nobody in the list has that name.\n\n"
+                                        "Fix the name in the list or in the text, then press Submit Text again.", name=side))
+        gone = {p.name for p in self.people if p.excluded}
+        rules = [r for r in rules if r[0] not in gone and r[2] not in gone]  # wishes by/about excluded people
+        pair_rules, _ = expand_rules(rules, people)  # focus points: not in the GUI yet
         M = build_matrix(pair_rules, names)
         room = Room(self.built_tables())
         seat_list = [(t.id, c) for t in self.tables for c in range(t.seats)]
         index = {seat: i for i, seat in enumerate(seat_list)}
-        fixed = {i: index[self.seat_of[p.name]] for i, p in enumerate(self.people)
+        fixed = {i: index[self.seat_of[p.name]] for i, p in enumerate(people)
                  if p.locked and p.name in self.seat_of}
         return M, room, fixed, seat_list
 
     def apply_seating(self, seat_of, seat_list):
-        """Store a search result (room seat per person, in people order)."""
-        self.seat_of = {p.name: seat_list[s] for p, s in zip(self.people, seat_of)}
+        """Store a search result (room seat per included person, in people order)."""
+        self.seat_of = {p.name: seat_list[s] for p, s in zip(self.included(), seat_of)}
 
     # --- session file --------------------------------------------------------------------
     def to_json(self):
@@ -209,7 +235,7 @@ class Project:
         mm = lambda v: round(float(v), 3)  # noqa: E731
         data = {
             "v": VERSION,
-            "people": [[p.name, p.tags, int(p.locked)] for p in self.people],
+            "people": [[p.name, p.tags, int(p.locked), int(p.excluded)] for p in self.people],
             "tables": [[t.id, t.number, t.name, t.shape, mm(t.x), mm(t.y), mm(t.length), mm(t.width), t.seats,
                         t.rotation, int(t.long_sides_only), mm(t.anchor[0]), mm(t.anchor[1])] for t in self.tables],
             "seats": [[index[name], tid, chair] for name, (tid, chair) in self.seat_of.items()],
@@ -230,7 +256,7 @@ class Project:
         data = json.loads(text)
         if data.get("v") != VERSION:
             raise ValueError(f"Unsupported session file version {data.get('v')}")
-        people = [Person(name, list(tags), bool(locked)) for name, tags, locked in data["people"]]
+        people = [Person(r[0], list(r[1]), bool(r[2]), bool(r[3]) if len(r) > 3 else False) for r in data["people"]]
         tables = [TableSpec(id=r[0], number=r[1], name=r[2], shape=r[3], x=r[4], y=r[5], length=r[6], width=r[7],
                             seats=r[8], rotation=r[9], long_sides_only=bool(r[10]), anchor=(r[11], r[12]))
                   for r in data["tables"]]

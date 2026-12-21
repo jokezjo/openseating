@@ -20,6 +20,7 @@ class Person:
     name: str
     tags: list[str] = field(default_factory=list)
     locked: bool = False  # a locked person keeps their (hand-picked) seat during the search
+    excluded: bool = False  # left out of the search for now (e.g. seated in a later step)
 
 
 @dataclass

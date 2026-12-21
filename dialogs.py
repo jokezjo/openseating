@@ -2,15 +2,15 @@
 
 from dataclasses import replace
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                              QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                              QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from project import SHAPES
+from i18n import tr
 
 SHAPE_LABELS = {"rect": "Rectangle", "round": "Round", "oval": "Oval"}
-EMPTY = "(empty)"
 
 
 class TableEditor(QDialog):
@@ -28,28 +28,28 @@ class TableEditor(QDialog):
         self.number = QSpinBox(minimum=1, maximum=9999, value=spec.number)
         self.shape = QComboBox()
         for key in SHAPES:
-            self.shape.addItem(SHAPE_LABELS[key], key)
+            self.shape.addItem(tr(SHAPE_LABELS[key]), key)
         self.shape.setCurrentIndex(SHAPES.index(spec.shape))
         self.length = self._metres(spec.length)
         self.width = self._metres(spec.width)
         self.seats = QSpinBox(minimum=0, maximum=200, value=spec.seats)
         self.rotation = QSpinBox(minimum=0, maximum=359, value=spec.rotation, suffix=" °", wrapping=True)
-        self.long_sides = QCheckBox("Only use the long sides", checked=spec.long_sides_only)
-        form.addRow("Name", self.name)
-        form.addRow("Number", self.number)
-        form.addRow("Shape", self.shape)
-        self.length_label = QLabel("Length")
+        self.long_sides = QCheckBox(tr("Only use the long sides"), checked=spec.long_sides_only)
+        form.addRow(tr("Name"), self.name)
+        form.addRow(tr("Number"), self.number)
+        form.addRow(tr("Shape"), self.shape)
+        self.length_label = QLabel(tr("Length"))
         form.addRow(self.length_label, self.length)
-        self.width_label = QLabel("Width")
+        self.width_label = QLabel(tr("Width"))
         form.addRow(self.width_label, self.width)
-        form.addRow("Seats", self.seats)
-        form.addRow("Rotation", self.rotation)
+        form.addRow(tr("Seats"), self.seats)
+        form.addRow(tr("Rotation"), self.rotation)
         form.addRow("", self.long_sides)
         layout.addLayout(form)
 
-        layout.addWidget(QLabel("Seats (assign people):"))
+        layout.addWidget(QLabel(tr("Seats (assign people):")))
         self.seat_table = QTableWidget(0, 2)
-        self.seat_table.setHorizontalHeaderLabels(["Seat", "Person"])
+        self.seat_table.setHorizontalHeaderLabels([tr("Seat"), tr("Person")])
         self.seat_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.seat_table.verticalHeader().hide()
         layout.addWidget(self.seat_table, 1)
@@ -74,40 +74,41 @@ class TableEditor(QDialog):
 
     def _shape_changed(self):
         shape = self.shape.currentData()
-        self.length_label.setText("Diameter" if shape == "round" else "Length")
+        self.length_label.setText(tr("Diameter") if shape == "round" else tr("Length"))
         self.width.setEnabled(shape != "round")
         self.long_sides.setEnabled(shape == "rect")
 
     def _fill_seats(self):
         for row in range(self.seat_table.rowCount()):  # remember choices before rebuilding
             box = self.seat_table.cellWidget(row, 1)
-            self.assigned[row] = None if box.currentText() == EMPTY else box.currentText()
+            self.assigned[row] = None if box.currentText() in ("", tr("(empty)")) else box.currentText()
         self.seat_table.setRowCount(self.seats.value())
         for chair in range(self.seats.value()):
-            self.seat_table.setItem(chair, 0, _readonly(f"Seat {chair + 1}"))
+            self.seat_table.setItem(chair, 0, _readonly(tr("Seat {n}", n=chair + 1)))
             box = QComboBox()
-            box.addItem(EMPTY)
+            box.addItem(tr("(empty)"))
             box.addItems(self.names)
             box.setEditable(True)  # type to search
             box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
             current = self.assigned.get(chair)
-            box.setCurrentText(current if current else EMPTY)
+            box.setCurrentText(current if current else tr("(empty)"))
             self.seat_table.setCellWidget(chair, 1, box)
 
     def accept(self):
         chosen = {}
         for chair in range(self.seat_table.rowCount()):
             text = self.seat_table.cellWidget(chair, 1).currentText().strip()
-            if text and text != EMPTY:
+            if text and text != tr("(empty)"):
                 if text not in self.names:
-                    QMessageBox.warning(self, "Unknown person", f"Seat {chair + 1}: there is no person '{text}'.")
+                    QMessageBox.warning(self, tr("Unknown person"),
+                                        tr("Seat {n}: there is no person '{name}'.", n=chair + 1, name=text))
                     return
                 if text in chosen.values():
-                    QMessageBox.warning(self, "Twice", f"'{text}' is assigned to more than one seat.")
+                    QMessageBox.warning(self, tr("Twice"), tr("'{name}' is assigned to more than one seat.", name=text))
                     return
                 chosen[chair] = text
         if not self.name.text().strip():
-            QMessageBox.warning(self, "Name", "The table needs a name.")
+            QMessageBox.warning(self, tr("Name"), tr("The table needs a name."))
             return
         s = self.spec
         s.name, s.number = self.name.text().strip(), self.number.value()
@@ -149,12 +150,12 @@ class PersonPicker(QDialog):
         self.setWindowTitle(title)
         self.resize(320, 420)
         layout = QVBoxLayout(self)
-        self.search = QLineEdit(placeholderText="Search name or tag…")
+        self.search = QLineEdit(placeholderText=tr("Search name or tag…"))
         layout.addWidget(self.search)
         self.list = QListWidget()
         layout.addWidget(self.list, 1)
         hint = QHBoxLayout()
-        hint.addWidget(QLabel("Unseated people are listed first."))
+        hint.addWidget(QLabel(tr("Unseated people are listed first.")))
         layout.addLayout(hint)
         unseated = set(project.unseated())
         order = sorted(project.people, key=lambda p: (p.name not in unseated, p.name.lower()))

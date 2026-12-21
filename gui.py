@@ -12,47 +12,48 @@ import copy
 import html
 import math
 import sys
+import traceback
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF, QSize, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QTextCharFormat, QTextCursor
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+from PySide6.QtCore import QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
                              QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QSplitter,
-                             QStackedWidget,
+                             QStackedWidget, QStyle,
                              QTabWidget, QTextBrowser, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from dialogs import PersonPicker, TableEditor, apply_table_edit
 from extraction import ExtractionCancelled
+import settings as app_settings
+from i18n import set_language, tr
+from settings_dialog import SettingsDialog
 from people import all_tags
 from people_panel import PeoplePanel
 from project import Project
 from room_view import RoomView
 from seating import SearchCancelled, find_seating
 
-MODEL_FILE = "Qwen3.5-4B-Q4_K_M.gguf"
-HERE = Path(__file__).resolve().parent
-MODEL_PLACES = [HERE / "models" / MODEL_FILE, HERE / "bench" / "models" / MODEL_FILE]
 AUTOSAVE_MS = 5 * 60 * 1000
-NOT_UNDERSTOOD = "Colored text parts not understood - please rephrase"
 
 _extractor = None  # loaded once (takes a few seconds), then reused
 
 
 def model_path():
-    for place in MODEL_PLACES:
-        if place.exists():
-            return place
-    raise FileNotFoundError(f"Language model not found. Put {MODEL_FILE} into {HERE / 'models'}.")
+    path, _ = app_settings.model_choice(app_settings.load())
+    if path is None:
+        raise FileNotFoundError(tr("Language model not found. Choose a .gguf file in the settings (⚙ top right) "
+                                   "or reinstall the program."))
+    return path
 
 
 class SolveWorker(QThread):
     """Extraction (optional) + search on a copy of the project, off the GUI thread."""
 
-    progress = pyqtSignal(float, str)  # overall fraction, phase text
-    extracted = pyqtSignal(object)  # the new project.extraction dict
-    solved = pyqtSignal(object, object)  # seat_of (room seat per person), seat_list
-    failed = pyqtSignal(str)
-    cancelled = pyqtSignal()
+    progress = Signal(float, str)  # overall fraction, phase text
+    extracted = Signal(object)  # the new project.extraction dict
+    solved = Signal(object, object)  # seat_of (room seat per person), seat_list
+    failed = Signal(str)
+    cancelled = Signal()
 
     def __init__(self, project, extract):
         super().__init__()
@@ -64,25 +65,46 @@ class SolveWorker(QThread):
             p = self.project
             if self.extract:
                 if _extractor is None:
-                    self.progress.emit(0.0, "Loading language model…")
+                    self.progress.emit(0.0, tr("Loading language model…"))
                     from extraction import Extractor  # imports llama-cpp only when needed
                     _extractor = Extractor(model_path())
-                self.progress.emit(0.0, "Extracting rules…")
+                self.progress.emit(0.0, tr("Extracting rules…"))
                 result = _extractor.extract(p.text, p.names(), all_tags(p.people), cancel=lambda: self.stop,
-                                            progress=lambda f: self.progress.emit(0.5 * f, "Extracting rules…"))
+                                            progress=lambda f: self.progress.emit(0.5 * f, tr("Extracting rules…")))
                 p.extraction = {"key": p.extraction_key(), "spans": result.sentences, "rules": result.rules,
                                 "marked": result.marked, "rejected": result.rejected,
                                 "error": result.raw.get("error")}
                 self.extracted.emit(p.extraction)
-            self.progress.emit(0.5, "Computing seating…")
+            self.progress.emit(0.5, tr("Computing seating…"))
             M, room, fixed, seat_list = p.search_input()
             seat_of, _ = find_seating(M, room, cancel=lambda: self.stop, fixed=fixed,
-                                      progress=lambda f: self.progress.emit(0.5 + 0.5 * f, "Computing seating…"))
+                                      progress=lambda f: self.progress.emit(0.5 + 0.5 * f, tr("Computing seating…")))
             self.solved.emit(seat_of, seat_list)
         except (ExtractionCancelled, SearchCancelled):
             self.cancelled.emit()
         except Exception as error:  # shown to the user instead of crashing the window
             self.failed.emit(f"{type(error).__name__}: {error}")
+
+
+def unload_model():
+    global _extractor
+    if _extractor is not None:
+        _extractor.llm.close()
+        _extractor = None
+
+
+def symbol_icon(text):
+    """A toolbar icon from a symbol character (keeps the look consistent without image files)."""
+    pixmap = QPixmap(32, 32)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    font = painter.font()
+    font.setPixelSize(22 if len(text) == 1 else 14)
+    painter.setFont(font)
+    painter.setPen(QApplication.palette().windowText().color())
+    painter.drawText(QRectF(0, 0, 32, 32), Qt.AlignmentFlag.AlignCenter, text)
+    painter.end()
+    return QIcon(pixmap)
 
 
 def stop_icon():
@@ -107,18 +129,18 @@ class RulesPanel(QTabWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(4, 4, 4, 4)
-        self.hint = QLabel(NOT_UNDERSTOOD)
+        self.hint = QLabel(tr("Colored text parts not understood - please rephrase"))
         self.hint.setStyleSheet("font-weight: bold;")
         self.hint.hide()
         layout.addWidget(self.hint)
-        self.text = QPlainTextEdit(placeholderText="Who should sit where? For example:\n"
-                                                   "Anna wants to sit next to Max. Tom and Lisa must not sit at the "
-                                                   "same table.")
+        self.text = QPlainTextEdit(placeholderText=tr(
+            "Who should sit where? For example:\nAnna wants to sit next to Max. "
+            "Tom and Lisa must not sit at the same table."))
         self.text.textChanged.connect(on_text_changed)
         layout.addWidget(self.text, 1)
 
         self.bottom = QStackedWidget()
-        self.submit = QPushButton("Submit Text")
+        self.submit = QPushButton(tr("Submit Text"))
         self.submit.clicked.connect(on_submit)
         running = QWidget()
         row = QHBoxLayout(running)
@@ -135,14 +157,14 @@ class RulesPanel(QTabWidget):
         self.bottom.addWidget(self.submit)
         self.bottom.addWidget(running)
         layout.addWidget(self.bottom)
-        self.addTab(page, "Text Input")
+        self.addTab(page, tr("Text Input"))
 
         self.rules_view = QTextBrowser()
         self.rules_tab_shown = False
 
     def show_rules_tab(self):
         if not self.rules_tab_shown:
-            self.addTab(self.rules_view, "Extracted rules")
+            self.addTab(self.rules_view, tr("Extracted rules"))
             self.rules_tab_shown = True
 
     def set_running(self, running):
@@ -154,7 +176,7 @@ class RulesPanel(QTabWidget):
     def set_progress(self, fraction, phase):
         self.bar.setValue(int(fraction * 1000))
         self.bar.setFormat(f"{phase}  %p%")
-        self.stop.setToolTip("Interrupt Rule Extraction" if fraction < 0.5 else "Interrupt Seating Search")
+        self.stop.setToolTip(tr("Interrupt Rule Extraction") if fraction < 0.5 else tr("Interrupt Seating Search"))
 
     def show_marks(self, extraction):
         """Color the sentences that were not understood (magenta on light, violet on dark backgrounds)."""
@@ -177,23 +199,23 @@ class RulesPanel(QTabWidget):
 
     def show_rules(self, extraction, project):
         if not extraction:
-            self.rules_view.setHtml("<p>No rules yet.</p>")
+            self.rules_view.setHtml(f"<p>{tr('No rules yet.')}</p>")
             return
         e = html.escape
         texts = [project.text[a:b] for a, b in extraction["spans"]]
         parts = []
         if extraction.get("error"):
-            parts.append(f"<p style='color:#c2008f'><b>Problem:</b> {e(extraction['error'])}</p>")
-        parts.append(f"<h3>{len(extraction['rules'])} rules</h3><ul>")
+            parts.append(f"<p style='color:#c2008f'><b>{tr('Problem:')}</b> {e(extraction['error'])}</p>")
+        parts.append(f"<h3>{tr('{n} rules', n=len(extraction['rules']))}</h3><ul>")
         for r in extraction["rules"]:
             partner = "" if r.partner is None else f" <b>{e(r.partner)}</b>"
             source = "; ".join(f"“{e(texts[i])}”" for i in r.sentences if i < len(texts))
             notes = "".join(f"<br><i>{e(n)}</i>" for n in r.notes)
-            parts.append(f"<li><b>{e(r.person)}</b> {e(r.relation.replace('_', ' '))}{partner} "
-                         f"(strength {r.strength:g})<br><small>{source}</small>{notes}</li>")
+            parts.append(f"<li><b>{e(r.person)}</b> {e(tr(r.relation.replace('_', ' ')))}{partner} "
+                         f"({tr('strength {s}', s=f'{r.strength:g}')})<br><small>{source}</small>{notes}</li>")
         parts.append("</ul>")
         if extraction["rejected"]:
-            parts.append("<h3>Dropped</h3><ul>" + "".join(f"<li>{e(x)}</li>" for x in extraction["rejected"]) + "</ul>")
+            parts.append(f"<h3>{tr('Dropped')}</h3><ul>" + "".join(f"<li>{e(x)}</li>" for x in extraction["rejected"]) + "</ul>")
         self.rules_view.setHtml("".join(parts))
 
 
@@ -241,47 +263,58 @@ class MainWindow(QMainWindow):
     def _toolbar(self):
         bar = self.addToolBar("File")
         bar.setMovable(False)
-        for text, key, slot in [("Open…", QKeySequence.StandardKey.Open, self.open_file),
-                                ("Save", QKeySequence.StandardKey.Save, self.save),
-                                ("Save as…", QKeySequence.StandardKey.SaveAs, self.save_as)]:
-            action = QAction(text, self)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        style = self.style().standardIcon
+        P = QStyle.StandardPixmap
+        for icon, tip, key, slot in [(P.SP_DialogOpenButton, tr("Open a seating plan"), QKeySequence.StandardKey.Open, self.open_file),
+                                     (P.SP_DialogSaveButton, tr("Save the seating plan"), QKeySequence.StandardKey.Save, self.save),
+                                     (None, tr("Save in a new file"), QKeySequence.StandardKey.SaveAs, self.save_as)]:
+            action = QAction(style(icon) if icon else symbol_icon("💾+"), tip, self)
             action.setShortcut(key)
+            action.setToolTip(f"{tip} ({QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)})")
             action.triggered.connect(slot)
             bar.addAction(action)
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
-        self.toggle_panel = QAction("Hide side panel", self, checkable=True)
+        self.toggle_panel = QAction(symbol_icon("»"), tr("Hide side panel"), self, checkable=True)
         self.toggle_panel.toggled.connect(self.set_panel_hidden)
         bar.addAction(self.toggle_panel)
+        settings_action = QAction(symbol_icon("⚙"), tr("Settings"), self)
+        settings_action.triggered.connect(self.open_settings)
+        bar.addAction(settings_action)
 
     def _room_controls(self):
         row = QHBoxLayout()
         row.setContentsMargins(4, 2, 4, 4)
-        add = QPushButton("+")
-        add.setFixedSize(32, 32)
-        add.setStyleSheet("font-size: 18px; font-weight: bold;")
-        add.setToolTip("Add a table")
-        add.clicked.connect(self.add_table)
-        reset = QPushButton("Reset view")
-        reset.setToolTip("Show the whole room")
-        reset.clicked.connect(self.room.reset_view)
+
+        def button(text, tip, slot):
+            b = QToolButton(text=text)
+            b.setFixedSize(32, 32)
+            b.setStyleSheet("font-size: 17px;")
+            b.setToolTip(tip)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+            return b
+
+        button("+", tr("Add a table"), self.add_table)
+        button("⌂", tr("Show the whole room"), self.room.reset_view)
+        button("⌧", tr("Empty all seats") + " – " + tr("Unseat everyone (also locked people)"), self.empty_seats)
         self.zoom = QSlider(Qt.Orientation.Horizontal, minimum=0, maximum=100)
         self.zoom.setFixedWidth(160)
-        self.zoom.setToolTip("Zoom (or use the mouse wheel; middle button drag = pan)")
+        self.zoom.setToolTip(tr("Zoom (or use the mouse wheel; middle button drag = pan)"))
         self.zoom.valueChanged.connect(lambda v: self.room.set_zoom(0.05 * 100 ** (v / 100)))
         self.room.zoomChanged.connect(self._zoom_moved)
-        row.addWidget(add)
-        row.addWidget(reset)
-        empty = QPushButton("Empty all seats")
-        empty.setToolTip("Unseat everyone (also locked people)")
-        empty.clicked.connect(self.empty_seats)
-        row.addWidget(empty)
-        row.addWidget(QLabel("Zoom"))
+        magnifier = QLabel("🔍")
+        magnifier.setStyleSheet("font-size: 17px;")
+        magnifier.setToolTip(self.zoom.toolTip())
+        row.addWidget(magnifier)
         row.addWidget(self.zoom)
         row.addStretch(1)
-        row.addWidget(QLabel("Click a table to move/rotate/resize · double click to edit · "
-                             "Del / Ctrl+C / Ctrl+V"))
+        help_label = QLabel("?")
+        help_label.setStyleSheet("font-weight: bold; padding: 0 6px;")
+        help_label.setToolTip(tr("Click a table to move/rotate/resize · double click to edit · Del / Ctrl+C / Ctrl+V"))
+        row.addWidget(help_label)
         return row
 
     def _zoom_moved(self, factor):
@@ -291,7 +324,8 @@ class MainWindow(QMainWindow):
 
     def set_panel_hidden(self, hidden):
         self.right.setVisible(not hidden)
-        self.toggle_panel.setText("Show side panel" if hidden else "Hide side panel")
+        self.toggle_panel.setText(tr("Show side panel") if hidden else tr("Hide side panel"))
+        self.toggle_panel.setIcon(symbol_icon("«" if hidden else "»"))
 
     # --- state changes
     def load_project(self, project):
@@ -330,20 +364,20 @@ class MainWindow(QMainWindow):
         self.update_button()
 
     def update_button(self):
-        self.rules.submit.setText("Recompute Seating" if self.project.rules_current() else "Submit Text")
+        self.rules.submit.setText(tr("Recompute Seating") if self.project.rules_current() else tr("Submit Text"))
 
     def update_title(self):
-        name = Path(self.path).name if self.path else "unsaved"
+        name = Path(self.path).name if self.path else tr("unsaved")
         self.setWindowTitle(f"Sitzordnung — {name}{' *' if self.dirty else ''}")
 
     # --- tables and seats
     def add_table(self):
         x, y = self.room.view_centre()
         spec = self.project.new_table(x=x, y=y)
-        self._edit(spec, "Add table", is_new=True)
+        self._edit(spec, tr("Add table"), is_new=True)
 
     def edit_table(self, spec):
-        self._edit(spec, f"Edit table {spec.number}", is_new=False)
+        self._edit(spec, tr("Edit table {n}", n=spec.number), is_new=False)
 
     def _edit(self, spec, title, is_new):
         dialog = TableEditor(self, self.project, spec, title)
@@ -354,15 +388,15 @@ class MainWindow(QMainWindow):
     def empty_seats(self):
         if not self.project.seat_of:
             return
-        answer = QMessageBox.question(self, "Empty all seats",
-                                      f"Unseat all {len(self.project.seat_of)} seated people, locked ones too?")
+        answer = QMessageBox.question(self, tr("Empty all seats"),
+                                      tr("Unseat all {n} seated people, locked ones too?", n=len(self.project.seat_of)))
         if answer == QMessageBox.StandardButton.Yes:
             self.project.empty_all_seats()
             self.changed()
 
     def pick_person(self, table_id, chair):
         table = self.project.table(table_id)
-        picker = PersonPicker(self, self.project, f"Table {table.number}, seat {chair + 1}")
+        picker = PersonPicker(self, self.project, tr("Table {n}, seat {s}", n=table.number, s=chair + 1))
         if picker.exec() and picker.chosen:
             self.project.place(picker.chosen, table_id, chair)
             self.changed()
@@ -370,15 +404,17 @@ class MainWindow(QMainWindow):
     # --- extraction + search
     def submit(self):
         if not self.project.people:
-            QMessageBox.information(self, "No people", "Import names first (top right).")
+            QMessageBox.information(self, tr("No people"), tr("Import names first (top right)."))
             return
         extract = not self.project.rules_current() and bool(self.project.text.strip())
         if not extract and not self.project.text.strip():
             self.project.extraction = None  # no text: seat without wishes
         try:
-            self.project.search_input()  # checks seats/tables before starting
+            self.project.check_room()  # before starting; rules may still be re-extracted
+            if not extract:
+                self.project.search_input()  # also checks that the rules' names still exist
         except ValueError as error:
-            QMessageBox.warning(self, "Cannot compute seating", str(error))
+            QMessageBox.warning(self, tr("Cannot compute seating"), str(error))
             return
         if extract:
             self.rules.show_rules_tab()
@@ -388,7 +424,7 @@ class MainWindow(QMainWindow):
         self.worker.extracted.connect(self.extraction_done)
         self.worker.solved.connect(self.search_done)
         self.worker.failed.connect(self.worker_failed)
-        self.worker.cancelled.connect(lambda: self.statusBar().showMessage("Interrupted.", 5000))
+        self.worker.cancelled.connect(lambda: self.statusBar().showMessage(tr("Interrupted."), 5000))
         self.worker.finished.connect(self.worker_finished)
         self.set_running(True)
         self.worker.start()
@@ -413,11 +449,11 @@ class MainWindow(QMainWindow):
 
     def search_done(self, seat_of, seat_list):
         self.project.apply_seating(seat_of, seat_list)
-        self.statusBar().showMessage("Seating computed.", 5000)
+        self.statusBar().showMessage(tr("Seating computed."), 5000)
         self.changed()
 
     def worker_failed(self, message):
-        QMessageBox.warning(self, "Something went wrong", message)
+        QMessageBox.warning(self, tr("Something went wrong"), message)
 
     def worker_finished(self):
         self.set_running(False)
@@ -428,7 +464,7 @@ class MainWindow(QMainWindow):
     def open_file(self):
         if not self.confirm_discard():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open seating plan", "", "Seating plans (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open a seating plan"), "", tr("Seating plans (*.json)"))
         if path:
             self.open_path(path)
 
@@ -436,7 +472,7 @@ class MainWindow(QMainWindow):
         try:
             project = Project.load(path)
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-            QMessageBox.warning(self, "Open failed", f"{path}\n\n{error}")
+            QMessageBox.warning(self, tr("Open failed"), f"{path}\n\n{error}")
             self.load_project(Project())
             return
         self.path = str(path)
@@ -448,16 +484,16 @@ class MainWindow(QMainWindow):
         try:
             self.project.save(self.path)
         except OSError as error:
-            QMessageBox.warning(self, "Save failed", str(error))
+            QMessageBox.warning(self, tr("Save failed"), str(error))
             return False
         self.dirty = False
         self.update_title()
-        self.statusBar().showMessage(f"Saved {self.path}", 3000)
+        self.statusBar().showMessage(tr("Saved {path}", path=self.path), 3000)
         return True
 
     def save_as(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save seating plan", self.path or "seating.json",
-                                              "Seating plans (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save the seating plan"), self.path or "seating.json",
+                                              tr("Seating plans (*.json)"))
         if not path:
             return False
         if not path.endswith(".json"):
@@ -473,11 +509,20 @@ class MainWindow(QMainWindow):
         if not self.dirty:
             return True
         answer = QMessageBox.question(
-            self, "Unsaved changes", "Save the changes first?",
+            self, tr("Unsaved changes"), tr("Save the changes first?"),
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
         if answer == QMessageBox.StandardButton.Save:
             return bool(self.save())
         return answer == QMessageBox.StandardButton.Discard
+
+    def open_settings(self):
+        SettingsDialog(self, self.close_for_uninstall, unload_model).exec()
+
+    def close_for_uninstall(self):
+        """The uninstaller was started: close without asking (after offering to save)."""
+        if self.confirm_discard():
+            self.dirty = False
+            QApplication.quit()
 
     def closeEvent(self, event):
         if not self.confirm_discard():
@@ -491,11 +536,24 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+
+    def show_error(kind, error, tb):  # an unexpected error: tell the user instead of closing the window
+        traceback.print_exception(kind, error, tb)
+        QMessageBox.critical(None, tr("Unexpected error"), tr(
+            "Something went wrong:\n\n{error}\n\nYour work is still open. Please save it and report this error.",
+            error=f"{type(error).__name__}: {error}"))
+    sys.excepthook = show_error
+    config = app_settings.load()
+    set_language(config["language"])
+    _, missing = app_settings.model_choice(config)
     window = MainWindow(sys.argv[1] if len(sys.argv) > 1 else None)
     window.show()
+    if missing:
+        QMessageBox.warning(window, tr("Custom model missing"), tr(
+            "The chosen language model was not found:\n{path}\n\nThe default model is used instead. "
+            "You can choose the file again in the settings.", path=missing))
     code = app.exec()
-    if _extractor is not None:
-        _extractor.llm.close()  # free the model before Python shuts down (avoids a noisy llama-cpp error)
+    unload_model()  # free the model before Python shuts down (avoids a noisy llama-cpp error)
     sys.exit(code)
 
 
