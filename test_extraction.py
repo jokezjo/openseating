@@ -48,3 +48,12 @@ def test_duplicates_merge_and_sit_alone_drops_its_partner():
 def test_broken_answer_marks_everything():
     rules, marked, _ = check({"rules": [], "sentences": [], "error": "cut off"}, ["a", "b"], NAMES)
     assert rules == [] and marked == {0, 1}
+
+
+def test_last_or_first_name_alone():
+    from extraction import resolve
+    names = ["Wolfgang Pauli", "Max Planck", "Max Born", "Lise Meitner"]
+    assert resolve("Pauli", names)[0] == "Wolfgang Pauli"
+    assert resolve("lise", names)[0] == "Lise Meitner"
+    side, reason = resolve("Max", names)
+    assert side is None and "several people" in reason

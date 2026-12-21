@@ -123,6 +123,8 @@ class Table:
         return counts
 
     def _place_chairs(self):
+        if self.seats == 1:  # a single chair sits at the bottom middle (before rotation)
+            return self.centre + rotate(np.array([[0.0, self._bottom()]]), self.rotation)
         if self.corners is not None:
             chairs = []
             for a, b, n in zip(self.corners, np.roll(self.corners, -1, axis=0), self.chairs_per_side()):
@@ -141,6 +143,16 @@ class Table:
             first = int(np.argmin(np.linalg.norm(chairs - self.anchor, axis=1)))
             chairs = np.roll(chairs, -first, axis=0)
         return self.centre + rotate(chairs, self.rotation)
+
+    def _bottom(self):
+        """y of the lowest outline point straight below the centre (unrotated frame)."""
+        if self.radii is not None:
+            return -self.radii[1]
+        lows = []
+        for (x1, y1), (x2, y2) in zip(self.corners, np.roll(self.corners, -1, axis=0)):
+            if min(x1, x2) <= 0 <= max(x1, x2) and x1 != x2:
+                lows.append(y1 + (y2 - y1) * (0 - x1) / (x2 - x1))
+        return min(lows) if lows else float(self.corners[:, 1].min())
 
     def distance_to(self, point):
         """Distance from a point to this table's outline (0 if the point is on or inside it)."""

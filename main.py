@@ -2,9 +2,9 @@ import sys
 import numpy as np
 import pandas as pd
 import datetime as dt
-import PyQt6
+import PySide6
 
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 
 from gui import MainWindow
 from seating_graph import SeatingGraph

@@ -114,7 +114,7 @@ Model choice: benchmark of Qwen3-4B-Instruct-2507, Qwen3-1.7B, Gemma 3 4B, Llama
 
 ## Not built yet
 
-- GUI (PyQt6), packaging for non-technical users.
+- GUI (PySide6), packaging for non-technical users.
 - Tags per person and focus points; tags will be referenced in text later and must be matched like names.
 - Pre-seated people (the search doesn't move them).
 - More people than seats (add a chair or deactivate guests in the GUI).
@@ -135,7 +135,7 @@ Model choice: benchmark of Qwen3-4B-Instruct-2507, Qwen3-1.7B, Gemma 3 4B, Llama
 - **Text**: the model also gets the tag list and focus point names. Names win over tags (a hint is shown when a tag is spelled like a name). "Left", "front" etc. only work as named focus points; otherwise the sentence is marked.
 - Model choice: Qwen3.5-4B (benchmark, prompt v2).
 
-## GUI (PyQt6, part 1)
+## GUI (PySide6, part 1)
 
 Run: `.venv/bin/python gui.py [session.json]`. Example: `examples/demo.json`, names in `examples/names.txt`.
 
@@ -144,6 +144,23 @@ Run: `.venv/bin/python gui.py [session.json]`. Example: `examples/demo.json`, na
 - **Session file:** indented JSON, one line per person, table, seat and rule (`pretty_json`). Save is at the top left. Autosave runs every 5 minutes, but only after the first manual save.
 - **Workflow:** "Submit Text" runs the rule extraction (first half of the bar), then the search (second half). It runs in a `QThread`, so the window stays responsive. The red stop button cancels either phase. The extraction streams tokens, which is what makes cancelling and progress possible.
   - If the text, the names and the tags haven't changed since the last extraction (a hash of all three), the button reads "Recompute Seating" and only the search runs.
+- **Excluded people** (right click in the list): unseated, greyed out, left out of the search together with the wishes by or about them. Seating them by hand includes them again.
 - **Locks:** locked people keep their seat. `find_seating(..., fixed={person: seat})` puts them first and never moves or swaps them. Unlocked pre-seated people are moved freely. A lock only appears on seated people's name blocks.
 - **Name blocks:** drawn on the seat, always horizontal and above every table. They show the seat number, then first name with middle initials above the last name, then the lock: "3. Richard P. / Feynman". Colour comes from the tags, with several tags shown as vertical stripes.
 - **Seat 0 stays stable when moving:** `Table(anchor=...)` remembers where the origin lay when the table was created, so moving a table doesn't renumber its seats.
+
+## Settings, languages, installation
+
+- **Settings** (`settings.py`, `settings_dialog.py`, ⚙ top right):
+  - interface language
+  - a custom model path; if that file is missing, there is a warning at startup and the default model is used
+  - links to the docs and the repo
+  - "Uninstall everything", which starts the Inno Setup uninstaller and quits
+  - The settings are saved as JSON in the user's config folder (`%APPDATA%\Sitzordnung`, `~/.config/sitzordnung`).
+- **Translation** (`i18n.py`): `tr("English text", **values)`. The English text is the key, and `DE` holds the German texts. A missing translation shows the English text. The language applies after a restart.
+- **Installation (decided):**
+  - per-user installer (Inno Setup) into `%LOCALAPPDATA%\Programs\Sitzordnung`, no admin rights
+  - The model is split into parts (each under GitHub's 2 GB limit for release files) and attached to the release. The installer downloads the parts, joins them and checks the SHA-256.
+  - Updates keep an intact model. If the settings name an existing custom model, the default model isn't downloaded.
+  - The uninstaller removes the program folder, the model and the settings folder. Saved seating plans and custom model files are kept.
+  - Builds run on GitHub Actions. Building by hand on a dual-boot laptop is described in `docs/build-laptop.md`.

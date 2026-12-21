@@ -149,6 +149,28 @@ def split_sentences(text):
     return spans
 
 
+def by_name_part(side, names):
+    """Names that contain `side` as whole words, e.g. "Pauli" or "Wolfgang" -> "Wolfgang Pauli".
+    Several hits mean it is ambiguous (two people called Max)."""
+    words = side.lower().split()
+    hits = []
+    for name in names:
+        parts = name.lower().split()
+        if words and any(parts[i:i + len(words)] == words for i in range(len(parts))):
+            hits.append(name)
+    return hits
+
+
+def part_match(side, names):
+    """(name, note) for a unique name part, (None, reason) if ambiguous, None if no part matches."""
+    hits = by_name_part(side, names)
+    if len(hits) == 1:
+        return hits[0], f"'{side}' read as '{hits[0]}'"
+    if hits:
+        return None, f"'{side}' could be several people: {', '.join(hits)}"
+    return None
+
+
 def match_name(name, names):
     """(known name, note) for a name from the LLM, or (None, reason) if it matches nobody."""
     if name in names:
@@ -156,6 +178,9 @@ def match_name(name, names):
     lowered = {n.lower(): n for n in names}
     if name.lower() in lowered:
         return lowered[name.lower()], None
+    found = part_match(name, names)
+    if found:
+        return found
     best = process.extractOne(name, names, scorer=fuzz.ratio, processor=str.lower)
     if best and best[1] >= NAME_CUTOFF:
         return best[0], f"'{name}' read as '{best[0]}' (possible misspelling)"
@@ -166,6 +191,7 @@ def resolve(side, names, tags=(), focus=()):
     """(rule side, note) for a person, tag or focus point from the LLM, or (None, reason).
 
     Exact matches first, in the order name > tag > focus point (names win over tags);
+    then a unique part of a name ("Pauli" -> "Wolfgang Pauli"; several hits = ambiguous, rejected);
     else the most similar of all of them, as a probable misspelling.
     Tags come back as "tag:<tag>", focus points as "focus:<name>".
     """
@@ -180,6 +206,9 @@ def resolve(side, names, tags=(), focus=()):
         lowered.setdefault(key.lower(), key)
     if side.lower() in lowered:
         return candidates[lowered[side.lower()]], None
+    found = part_match(side, list(names))  # only person names have parts (first / last name)
+    if found:
+        return found
     best = process.extractOne(side, list(candidates), scorer=fuzz.ratio, processor=str.lower)
     if best and best[1] >= NAME_CUTOFF:
         return candidates[best[0]], f"'{side}' read as '{best[0]}' (possible misspelling)"

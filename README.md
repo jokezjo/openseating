@@ -1,0 +1,139 @@
+# Sitzordnung
+
+*[English below](#english)*
+
+Sitzordnung erstellt Sitzpläne aus einer Namensliste und frei geschriebenen Wünschen
+wie „Anna möchte neben Max sitzen. Tom und Lisa nicht am selben Tisch.“
+Ein Sprachmodell läuft **lokal auf deinem PC** und macht aus dem Text Regeln.
+Danach sucht das Programm eine Sitzordnung, die möglichst viele Wünsche erfüllt.
+Keine Daten verlassen deinen Computer.
+
+## ⬇ Download
+
+**[Neueste Version herunterladen](https://github.com/jokezjo/seating_order/releases/latest)**
+
+Lade `Sitzordnung-Setup.exe` herunter und starte die Datei. Es werden keine Administratorrechte gebraucht.
+Während der Installation wird das Sprachmodell (etwa 2,7 GB) geladen, du brauchst also einmal Internet.
+
+Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
+
+## Erste Schritte
+
+1. **Namen importieren** (oben rechts): eine `.csv`- oder `.txt`-Datei mit einer Person pro Zeile, siehe unten.
+2. **Tags vergeben**, zum Beispiel „Schüler“ und „Lehrer“, direkt in der Liste.
+3. **Tische hinzufügen** mit **+** unten links:
+   - Klick auf einen Tisch: verschieben, drehen und Größe ändern.
+   - Doppelklick: Form, Plätze und Namen bearbeiten.
+4. **Personen vorab setzen** (optional): Ziehe sie aus der Liste auf einen Platz.
+   Mit dem Schloss am Namen bleiben sie dort fest.
+5. **Wünsche aufschreiben** (unten rechts) und **Text absenden**.
+
+Danach kannst du Personen mit der Maus auf andere Plätze ziehen und so tauschen.
+Rechtsklick auf einen Platz: „Vom Platz nehmen“.
+
+### Format der Namensdatei
+
+```
+Anna Schmidt,Schüler
+Max Müller,Schüler,Chor
+Prof. Lena Wolf,Lehrer
+Tom Becker
+```
+
+Zuerst der Name, danach beliebig viele Tags, alles mit Kommas getrennt. Eine Kopfzeile `Names,Tags` wird übersprungen.
+
+---
+
+<a id="english"></a>
+# English
+
+Sitzordnung builds seating plans from a list of names and freely written wishes
+such as "Anna wants to sit next to Max. Tom and Lisa not at the same table."
+A language model runs **locally on your PC** and turns the text into rules.
+The program then searches for a seating order that fulfils as many wishes as possible.
+No data leaves your computer.
+
+## ⬇ Download
+
+**[Download the latest version](https://github.com/jokezjo/seating_order/releases/latest)**
+
+Download `Sitzordnung-Setup.exe` and run it. No administrator rights are needed.
+The installer downloads the language model (about 2.7 GB), so you need internet once.
+
+Windows comes first, Linux follows soon and macOS later.
+
+## Getting started
+
+1. **Import names** (top right): a `.csv` or `.txt` file with one person per line, see the format above.
+2. **Add tags** such as "student" or "teacher", directly in the list.
+3. **Add tables** with **+** at the bottom left:
+   - Click a table to move, rotate or resize it.
+   - Double click it to edit the shape, seats and name.
+4. **Pre-seat people** (optional): drag them from the list onto a seat.
+   The lock next to the name keeps them in place.
+5. **Write the wishes** (bottom right) and press **Submit Text**.
+
+Afterwards you can drag people onto other seats to swap them.
+Right click a seat to remove someone from it.
+
+The interface language (German or English) can be changed in the settings (⚙ top right).
+
+---
+
+## Advanced
+
+### Using a different language model
+
+Any instruction-tuned model in the **GGUF** format works; how well it extracts rules depends on the model.
+
+1. Download a `.gguf` file and put it anywhere, for example:
+   - Windows: `C:\Users\<you>\Documents\Models\`
+   - Linux: `~/models/`
+   - macOS: `~/Documents/Models/`
+2. Open the settings (⚙ top right), go to **Language model**, choose **Choose…** and pick the file.
+3. To go back, press **Use default**.
+
+The program only remembers the path. If the file is later moved or deleted, you get a warning at startup
+and the default model is used until you choose the file again.
+Updates don't download the default model again if it is already installed and intact.
+
+### Running from source
+
+You need Python 3.12 and [uv](https://docs.astral.sh/uv/).
+
+```
+uv sync
+uv run gui.py                 # or: uv run gui.py examples/demo.json
+uv run pytest                 # tests
+```
+
+The default model is looked up in `models/Qwen3.5-4B-Q4_K_M.gguf`. You can get it from
+[unsloth/Qwen3.5-4B-GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF).
+More background on how the program works is in [docs/design-notes.md](docs/design-notes.md).
+
+### Where files are stored
+
+| What | Windows | Linux |
+|---|---|---|
+| Program and default model | `%LOCALAPPDATA%\Programs\Sitzordnung` | (follows with the Linux version) |
+| Settings | `%APPDATA%\Sitzordnung\settings.json` | `~/.config/sitzordnung/settings.json` |
+| Your seating plans | wherever you save them | wherever you save them |
+
+"Uninstall everything" in the settings, or Windows → Settings → Apps, removes the program, the model
+and the settings. Your own seating plans and a custom model file stay untouched.
+
+## Licence
+
+- The program code: [MIT licence](LICENSE), © 2026 Johannes Jeutner.
+- The default language model, [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) by the Qwen team (Alibaba Cloud),
+  is licensed under Apache 2.0. It is distributed unchanged in the GGUF format, as converted by
+  [unsloth](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF). The model is not covered by the MIT licence.
+
+## Acknowledgements
+
+- **Johannes Jeutner**: idea, design and maintenance.
+- **[Qwen team, Alibaba Cloud](https://github.com/QwenLM)**: the Qwen3.5-4B language model.
+- **[Hugging Face](https://huggingface.co)**: hosting of the model, and **[unsloth](https://unsloth.ai)** for the GGUF conversion.
+- **[Claude](https://www.anthropic.com/claude) by Anthropic**: helped write the code and documentation (AI pair programming).
+- Built with [llama.cpp](https://github.com/ggml-org/llama.cpp) / [llama-cpp-python](https://github.com/abetlen/llama-cpp-python),
+  [Qt for Python / PySide6](https://doc.qt.io/qtforpython-6/) (LGPL), [NumPy](https://numpy.org) and [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz).

@@ -3,9 +3,11 @@ name = "sitzordnung"
 version = "0.1.0"
 description = "Seating plans from free-text wishes"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
+authors = [{ name = "Johannes Jeutner" }]
 dependencies = [
     "numpy>=2.0",
-    "pyqt6>=6.7",
+    "pyside6>=6.7",
     "rapidfuzz>=3.9",
     "llama-cpp-python>=0.3",
 ]

@@ -7,16 +7,18 @@ Scene units: PX pixels per metre. Room y points up, screen y points down, so a r
 import math
 
 import numpy as np
-from PyQt6.QtCore import QMimeData, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QDrag, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt6.QtWidgets import QApplication, QGraphicsItem, QGraphicsScene, QGraphicsView, QMenu, QMessageBox
+from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QDrag, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsScene, QGraphicsView, QMenu, QMessageBox
 
 from people import all_tags
 from room import rotate
+from i18n import tr
 
 PX = 100  # pixels per metre
 PERSON_MIME = "application/x-sitzordnung-person"
-CHAIR_RADIUS = 0.2 * PX
+CHAIR_RADIUS = 0.1 * PX  # empty chair circle
+NUMBER_BOX = 0.2 * PX  # half size of the box the chair number is drawn in (number keeps its size)
 LOCK_SIZE = 12
 PAD = 3  # padding inside a name block
 HANDLE = 8  # size of a resize handle in pixels
@@ -105,12 +107,12 @@ class SeatItem(QGraphicsItem):
         return QRectF(self.block.right() - PAD - LOCK_SIZE, -LOCK_SIZE / 2, LOCK_SIZE, LOCK_SIZE)
 
     def boundingRect(self):
-        chair = QRectF(-CHAIR_RADIUS, -CHAIR_RADIUS, 2 * CHAIR_RADIUS, 2 * CHAIR_RADIUS)
+        chair = QRectF(-NUMBER_BOX, -NUMBER_BOX, 2 * NUMBER_BOX, 2 * NUMBER_BOX)
         return chair.united(self.block).adjusted(-3, -3, 3, 3)
 
     def shape(self):
         path = QPainterPath()
-        path.addEllipse(QPointF(0, 0), CHAIR_RADIUS, CHAIR_RADIUS)
+        path.addEllipse(QPointF(0, 0), NUMBER_BOX, NUMBER_BOX)  # click/drop target keeps the old size
         if self.name:
             path.addRect(self.block)
         return path
@@ -130,7 +132,7 @@ class SeatItem(QGraphicsItem):
             painter.drawEllipse(QPointF(0, 0), CHAIR_RADIUS, CHAIR_RADIUS)
             painter.setPen(QColor("#555"))
             painter.setFont(QFont("Sans", 7))
-            painter.drawText(QRectF(-CHAIR_RADIUS, -CHAIR_RADIUS, 2 * CHAIR_RADIUS, 2 * CHAIR_RADIUS),
+            painter.drawText(QRectF(-NUMBER_BOX, -NUMBER_BOX, 2 * NUMBER_BOX, 2 * NUMBER_BOX),
                              Qt.AlignmentFlag.AlignCenter, str(self.chair + 1))
             return
         person = self.view.project.person(self.name)
@@ -198,11 +200,11 @@ class SeatItem(QGraphicsItem):
     def contextMenuEvent(self, event):
         name = self.person()
         menu = QMenu()
-        remove = menu.addAction("Remove from seat")
+        remove = menu.addAction(tr("Remove from seat"))
         remove.setEnabled(bool(name))
         lock = None
         if name:
-            lock = menu.addAction("Unlock" if self.view.project.person(name).locked else "Lock")
+            lock = menu.addAction(tr("Unlock") if self.view.project.person(name).locked else tr("Lock"))
         chosen = menu.exec(event.screenPos())
         if chosen is remove and name:
             self.view.project.unseat(name)
@@ -410,7 +412,7 @@ class TableItem(QGraphicsItem):
 class RoomView(QGraphicsView):
     """Shows a Project's tables. Every edit calls commit(), which tells the main window."""
 
-    zoomChanged = pyqtSignal(float)
+    zoomChanged = Signal(float)
 
     def __init__(self, project, on_change, edit_table, pick_person):
         super().__init__()
@@ -442,7 +444,7 @@ class RoomView(QGraphicsView):
             item.add_to(self.scene())
             item.setSelected(spec.id in selected)
         if not built:
-            hint = self.scene().addText("Press + (bottom left) to add a table")
+            hint = self.scene().addText(tr("Press + (bottom left) to add a table"))
             hint.setDefaultTextColor(QColor("#888"))
         area = self.scene().itemsBoundingRect()
         self.setSceneRect(area.adjusted(-3000, -3000, 3000, 3000))
@@ -514,9 +516,8 @@ class RoomView(QGraphicsView):
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and specs:
             seated = [n for n, (tid, _) in self.project.seat_of.items() if tid in {s.id for s in specs}]
             if seated:
-                answer = QMessageBox.question(self, "Delete tables",
-                                              f"{len(seated)} people sit at the selected tables and will be unseated. "
-                                              "Delete anyway?")
+                answer = QMessageBox.question(self, tr("Delete tables"), tr(
+                    "{n} people sit at the selected tables and will be unseated. Delete anyway?", n=len(seated)))
                 if answer != QMessageBox.StandardButton.Yes:
                     return
             for spec in specs:
