@@ -29,6 +29,16 @@ def tr(text, **values):
 
 DE = {
     # main window
+    "Open": "Öffnen",
+    "Clear seats": "Plätze leeren",
+    "How to use the room": "So bedienst du den Raum",
+    "Turn the text into rules, then compute the seating": "Text in Regeln umwandeln, dann die Sitzordnung berechnen",
+    "Load names (and tags) from a .csv or .txt file": "Namen (und Tags) aus einer .csv- oder .txt-Datei laden",
+    "Show the name file format": "Format der Namensdatei anzeigen",
+    "Use another .gguf model file": "Eine andere .gguf-Modelldatei verwenden",
+    "Go back to the model that came with the program": "Zum mitgelieferten Modell zurückkehren",
+    "Remove the program, the model and the settings from this computer":
+        "Programm, Modell und Einstellungen von diesem Computer entfernen",
     "Open…": "Öffnen…",
     "Save": "Speichern",
     "Save as…": "Speichern unter…",

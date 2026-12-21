@@ -164,3 +164,7 @@ Run: `.venv/bin/python gui.py [session.json]`. Example: `examples/demo.json`, na
   - Updates keep an intact model. If the settings name an existing custom model, the default model isn't downloaded.
   - The uninstaller removes the program folder, the model and the settings folder. Saved seating plans and custom model files are kept.
   - Builds run on GitHub Actions. Building by hand on a dual-boot laptop is described in `docs/build-laptop.md`.
+
+### Second pass for skipped sentences
+
+Small models sometimes label a sentence as a "wish" but write no rule for it. With the rules array before the statuses, the model tends to forget sentences while writing rules. If that happens, the same prompt is sent again with the note "your first answer had no rules for sentence(s) X, Y; answer only for these". The first answer and the second pass's rules for exactly those sentences are merged. The second pass only runs when a sentence was skipped, so most texts don't pay for it. A sentence still without a rule after that stays coloured.

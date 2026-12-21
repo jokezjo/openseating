@@ -1,0 +1,91 @@
+"""Pictograms for all symbol buttons, drawn with the same pen so they look like one set.
+
+Every symbol button is made by symbol_button(): same size, same line width, same colour, and
+always a tooltip saying what it does.
+"""
+
+import math
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtWidgets import QApplication, QToolButton
+
+SIZE = 32  # button size in pixels
+ICON = 20  # drawn area inside the button
+LINE = 2.0
+
+
+def _draw(kind, p, c):
+    """Draw pictogram `kind` into a ICON x ICON square, centre c."""
+    r = ICON / 2 - 2
+    if kind == "plus":
+        p.drawLine(QPointF(c.x() - r, c.y()), QPointF(c.x() + r, c.y()))
+        p.drawLine(QPointF(c.x(), c.y() - r), QPointF(c.x(), c.y() + r))
+    elif kind == "home":  # house: roof + body with a door
+        p.drawPolyline(QPolygonF([QPointF(c.x() - r, c.y()), QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y())]))
+        p.drawPolyline(QPolygonF([QPointF(c.x() - r * 0.7, c.y() - r * 0.2), QPointF(c.x() - r * 0.7, c.y() + r),
+                                  QPointF(c.x() + r * 0.7, c.y() + r), QPointF(c.x() + r * 0.7, c.y() - r * 0.2)]))
+        p.drawRect(QRectF(c.x() - r * 0.2, c.y() + r * 0.35, r * 0.4, r * 0.65))
+    elif kind == "zoom":  # magnifying glass
+        lens = QPointF(c.x() - r * 0.2, c.y() - r * 0.2)
+        p.drawEllipse(lens, r * 0.6, r * 0.6)
+        p.drawLine(QPointF(lens.x() + r * 0.45, lens.y() + r * 0.45), QPointF(c.x() + r, c.y() + r))
+    elif kind == "help":
+        font = p.font()
+        font.setPixelSize(ICON - 2)
+        font.setBold(True)
+        p.setFont(font)
+        p.drawText(QRectF(c.x() - r - 2, c.y() - r - 2, 2 * r + 4, 2 * r + 4), Qt.AlignmentFlag.AlignCenter, "?")
+    elif kind in ("collapse", "expand"):  # double chevron » / «
+        d = 1 if kind == "collapse" else -1
+        for off in (-r * 0.45, r * 0.45):
+            x = c.x() + off - d * r * 0.25
+            p.drawPolyline(QPolygonF([QPointF(x, c.y() - r * 0.7), QPointF(x + d * r * 0.5, c.y()),
+                                      QPointF(x, c.y() + r * 0.7)]))
+    elif kind == "gear":
+        teeth = 8
+        path = QPainterPath()
+        for i in range(teeth * 2):
+            a = math.pi * i / teeth
+            radius = r if i % 2 == 0 else r * 0.72
+            for da in (-0.17, 0.17):
+                pt = QPointF(c.x() + radius * math.cos(a + da), c.y() + radius * math.sin(a + da))
+                path.moveTo(pt) if path.elementCount() == 0 else path.lineTo(pt)
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawEllipse(c, r * 0.3, r * 0.3)
+    elif kind == "stop":  # white square on a red circle
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(Qt.GlobalColor.red)
+        p.drawEllipse(c, r + 1, r + 1)
+        p.setBrush(Qt.GlobalColor.white)
+        p.drawRect(QRectF(c.x() - r * 0.4, c.y() - r * 0.4, r * 0.8, r * 0.8))
+    else:
+        raise ValueError(f"unknown pictogram {kind}")
+
+
+def icon(kind):
+    pixmap = QPixmap(ICON * 2, ICON * 2)  # drawn at 2x for sharp edges on high-DPI screens
+    pixmap.setDevicePixelRatio(2)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pixmap)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QApplication.palette().windowText().color(), LINE)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    _draw(kind, p, QPointF(ICON / 2, ICON / 2))
+    p.end()
+    return QIcon(pixmap)
+
+
+def symbol_button(kind, tooltip, slot=None):
+    """A square button with pictogram `kind`; the tooltip says what it does."""
+    button = QToolButton()
+    button.setIcon(icon(kind))
+    button.setIconSize(QSize(ICON, ICON))
+    button.setFixedSize(SIZE, SIZE)
+    button.setToolTip(tooltip)
+    if slot:
+        button.clicked.connect(slot)
+    return button

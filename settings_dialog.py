@@ -42,8 +42,10 @@ class SettingsDialog(QDialog):
         column.addWidget(self.model_label)
         row = QHBoxLayout()
         choose = QPushButton(tr("Choose…"))
+        choose.setToolTip(tr("Use another .gguf model file"))
         choose.clicked.connect(self.choose_model)
         default = QPushButton(tr("Use default"))
+        default.setToolTip(tr("Go back to the model that came with the program"))
         default.clicked.connect(lambda: self.set_model(None))
         row.addWidget(choose)
         row.addWidget(default)
@@ -57,6 +59,7 @@ class SettingsDialog(QDialog):
         row = QHBoxLayout(box)
         for text, url in [(tr("Documentation"), app_settings.DOCS_URL), (tr("Source code on GitHub"), app_settings.REPO_URL)]:
             link = QPushButton(text)
+            link.setToolTip(url)
             link.clicked.connect(lambda _, u=url: QDesktopServices.openUrl(QUrl(u)))
             row.addWidget(link)
         row.addStretch(1)
@@ -70,6 +73,8 @@ class SettingsDialog(QDialog):
         uninstall.setEnabled(app_settings.uninstaller() is not None)
         if not uninstall.isEnabled():
             uninstall.setToolTip(tr("Only available in the installed program."))
+        else:
+            uninstall.setToolTip(tr("Remove the program, the model and the settings from this computer"))
         uninstall.clicked.connect(self.uninstall)
         row.addWidget(uninstall)
         row.addStretch(1)

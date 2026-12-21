@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHea
 from people import Person, load_people
 from room_view import PERSON_MIME
 from i18n import import_format, tr
+from icons import symbol_button
 
 UNSEATED_BG, UNSEATED_FG = QColor("#ffd8a8"), QColor("#000000")
 EXCLUDED_FG = QColor("#9e9e9e")
@@ -38,15 +39,13 @@ class PeoplePanel(QWidget):
         top = QHBoxLayout()
         self.import_button = QPushButton(tr("Import names"))
         self.import_button.clicked.connect(self.import_names)
-        help_button = QToolButton(text="?")
-        help_button.setToolTip(tr("File format"))
-        help_button.clicked.connect(lambda: QMessageBox.information(self, tr("Name file format"), import_format()))
+        self.import_button.setToolTip(tr("Load names (and tags) from a .csv or .txt file"))
+        help_button = symbol_button("help", tr("Show the name file format"),
+                                    lambda: QMessageBox.information(self, tr("Name file format"), import_format()))
         self.search = QLineEdit(placeholderText=tr("Search name or tag…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.apply_filter)
-        add_button = QToolButton(text="+")
-        add_button.setToolTip(tr("Add a person"))
-        add_button.clicked.connect(self.add_person)
+        add_button = symbol_button("plus", tr("Add a person"), self.add_person)
         top.addWidget(self.import_button)
         top.addWidget(help_button)
         top.addWidget(add_button)

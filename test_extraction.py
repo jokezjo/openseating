@@ -57,3 +57,15 @@ def test_last_or_first_name_alone():
     assert resolve("lise", names)[0] == "Lise Meitner"
     side, reason = resolve("Max", names)
     assert side is None and "several people" in reason
+
+
+def test_retry_fills_only_missed_sentences():
+    from extraction import merge_retry, missed_sentences
+    first = {"rules": [rule("Anna", "next_to", "Bob", sentences=[2])],
+             "sentences": [{"id": 1, "status": "wish"}, {"id": 2, "status": "wish"}, {"id": 3, "status": "no_wish"}]}
+    assert missed_sentences(first) == [1]
+    retry = {"rules": [rule("Max", "next_to", "Mia", sentences=[1]), rule("Tom", "sit_alone", None, sentences=[3])],
+             "sentences": [{"id": 1, "status": "wish"}, {"id": 3, "status": "wish"}]}
+    merged = merge_retry(first, retry, [1])
+    assert [r["person"] for r in merged["rules"]] == ["Anna", "Max"]  # Tom: sentence 3 was not asked for
+    assert {s["id"]: s["status"] for s in merged["sentences"]} == {1: "wish", 2: "wish", 3: "no_wish"}
