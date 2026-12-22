@@ -9,6 +9,7 @@ Score of one wish (strength s, distance d between the two seats):
 - different_table: +s if at different tables, else -k * s
 - sit_alone:       s * (1 - crowding), crowding = sum over other seated people of
                    e^(-(d-1)/tau) (1 per neighbour, fading with distance)
+- not_alone:       the same with -s, so every neighbour counts in favour
 - alternating:     +s if the two sit directly next to each other, else 0 (tag rules only;
                    each person gains most with members of the other tag on both sides)
 - close_to / far_from a focus point: per person and seat, s * e^(-d/tau) or s * (1 - e^(-d/tau)),

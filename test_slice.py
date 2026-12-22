@@ -220,3 +220,18 @@ def test_search_reports_progress_and_can_be_cancelled():
         return len(calls) > 10
     with pytest.raises(SearchCancelled):
         find_seating(M, room, seed=0, cancel=cancel_after_ten)
+
+
+def test_not_alone_prefers_neighbours():
+    names = ["Anna", "Max", "Eva"]
+    M = build_matrix([("Anna", "not_alone", None, 3)], names)
+    room = make_test_room()
+    crowded = total_score(M, room, np.array([1, 0, 2]))
+    edge = total_score(M, room, np.array([0, 1, 2]))
+    alone = total_score(M, room, np.array([10, 0, 2]))
+    assert alone < edge < crowded
+    rules = [("Anna", "not_alone", None, 3), ("Max", "next_to", "Eva", 3)]
+    P, alone_const = pair_weights(build_matrix(rules, names))
+    everyone, seat_of = np.arange(3), np.array([10, 0, 1])
+    pairs = sum(pair_values(P, seat_factors(room), a, [seat_of[a]], everyone[everyone > a], seat_of[everyone > a]).sum() for a in everyone)
+    assert pairs + alone_const.sum() == pytest.approx(total_score(build_matrix(rules, names), room, seat_of))

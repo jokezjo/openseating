@@ -84,6 +84,7 @@ Relations:
 - same_table: PERSON wants to be at the same table as PARTNER
 - different_table: PERSON does not want to be at the same table as PARTNER (also "not share a table", "not at PARTNER's table")
 - sit_alone: PERSON wants as few people around them as possible (partner is null)
+- not_alone: PERSON should NOT sit alone, but have at least one neighbour (partner is null)
 - alternating: members of tag PERSON and tag PARTNER should sit alternately (both must be tags)
 - close_to: PERSON wants to sit close to the focus point PARTNER
 - far_from: PERSON wants to sit far from the focus point PARTNER
@@ -99,7 +100,8 @@ Instructions:
   "Anna and Max both want to sit together." -> two rules: Anna next_to Max, Max next_to Anna.
 - A person who is only mentioned, or who does not mind, gets no rule.
 - Pay attention to negation: "does not want to sit next to" is not_next_to. Seat = next_to / not_next_to, table = same_table / different_table.
-- Use sit_alone only if the text says the person wants to be alone.
+- Use sit_alone only if the text says the person wants to be alone. "should not sit alone" is not_alone, never sit_alone.
+- "Nobody should sit alone" / "No one alone" -> PERSON "everyone", not_alone.
 - Resolve pronouns and short follow-up sentences (like "And alone.") to the person they are about, and list every sentence number a rule comes from.
 - Write a name exactly as in the known list if you are sure it means that person; otherwise copy it as written.
 - PERSON and PARTNER may also be a known tag (a group, e.g. "the students" -> the tag "student", in any language or plural) or "everyone" for all people. Write the tag exactly as in the known list.

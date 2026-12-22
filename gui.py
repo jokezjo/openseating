@@ -119,14 +119,16 @@ class RulesPanel(QTabWidget):
         running = QWidget()
         row = QHBoxLayout(running)
         row.setContentsMargins(0, 0, 0, 0)
-        self.bar = QProgressBar(maximum=1000)
-        self.bar.setTextVisible(True)
+        # two halves: rule extraction, then seating search
+        self.bars = [QProgressBar(maximum=1000, textVisible=True) for _ in range(2)]
+        self.labels = [tr("Rules"), tr("Seating")]
         self.stop = QToolButton()
         self.stop.setIcon(icon("stop"))
         self.stop.setIconSize(QSize(22, 22))
         self.stop.setAutoRaise(True)
         self.stop.clicked.connect(on_stop)
-        row.addWidget(self.bar, 1)
+        for bar in self.bars:
+            row.addWidget(bar, 1)
         row.addWidget(self.stop)
         self.bottom.addWidget(self.submit)
         self.bottom.addWidget(running)
@@ -145,11 +147,13 @@ class RulesPanel(QTabWidget):
         self.bottom.setCurrentIndex(1 if running else 0)
         self.text.setReadOnly(running)
         if running:
-            self.bar.setValue(0)
+            self.set_progress(0.0, "")
 
     def set_progress(self, fraction, phase):
-        self.bar.setValue(int(fraction * 1000))
-        self.bar.setFormat(f"{phase}  %p%")
+        active = 0 if fraction < 0.5 else 1
+        for i, bar in enumerate(self.bars):
+            bar.setValue(int(min(max(2 * fraction - i, 0), 1) * 1000))
+            bar.setFormat(f"{phase if i == active and phase else self.labels[i]}  %p%")
         self.stop.setToolTip(tr("Interrupt Rule Extraction") if fraction < 0.5 else tr("Interrupt Seating Search"))
 
     def show_marks(self, extraction):

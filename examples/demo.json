@@ -2,11 +2,11 @@
   "v": 1,
   "people": [
     ["Prof Albert Einstein", ["professor"], 0, 0],
-    ["Isaac Newton", ["professor"], 1, 0],
+    ["Isaac Newton", ["professor"], 0, 0],
     ["Marie Curie", ["professor", "chemistry"], 0, 0],
-    ["Niels Bohr", ["professor"], 0, 0],
+    ["Niels Bohr", ["professor", "physics"], 0, 0],
     ["Max Planck", ["professor"], 0, 0],
-    ["Lise Meitner", ["student", "chemistry"], 1, 0],
+    ["Lise Meitner", ["student", "chemistry"], 0, 0],
     ["Erwin Schrödinger", ["student"], 0, 0],
     ["Werner Heisenberg", ["student"], 0, 0],
     ["Paul Dirac", ["student"], 0, 0],
@@ -20,43 +20,40 @@
   ],
   "tables": [
     [1, 1, "Table 1", "rect", 3.088, 1.232, 1.8, 1.8, 8, 0, 0, -2.0, -2.0],
-    [2, 2, "Table 2", "oval", 8.275, 2.953, 2.102, 1.498, 6, 1, 0, -5.0, -2.0],
-    [3, 3, "Table 3", "oval", 3.5, 5.0, 2.2, 1.2, 1, 0, 0, -3.5, -5.0],
-    [4, 4, "Table 4", "rect", 9.566, 0.751, 8.19, 1.2, 1, 0, 0, -2.0, -2.0]
+    [2, 2, "Table 2", "oval", 8.275, 2.953, 2.1, 1.5, 6, 0, 0, -5.0, -2.0],
+    [3, 3, "Table 3", "oval", 3.5, 5.0, 2.2, 1.2, 2, 0, 0, -3.5, -5.0],
+    [4, 4, "Table 4", "rect", 9.566, 0.751, 8.19, 1.2, 10, 0, 1, -2.0, -2.0]
   ],
   "seats": [
-    [0, 1, 6],
-    [1, 2, 2],
-    [2, 1, 0],
-    [3, 1, 3],
-    [4, 2, 4],
-    [5, 1, 1],
-    [6, 2, 1],
-    [7, 1, 4],
-    [8, 2, 3],
-    [9, 3, 0],
-    [10, 2, 0],
-    [11, 4, 0],
-    [12, 1, 7],
-    [13, 1, 2],
-    [14, 1, 5],
-    [15, 2, 5]
+    [0, 4, 2],
+    [1, 4, 7],
+    [2, 4, 9],
+    [3, 3, 1],
+    [4, 4, 0],
+    [5, 2, 3],
+    [6, 1, 7],
+    [7, 1, 0],
+    [8, 2, 2],
+    [9, 1, 1],
+    [10, 1, 5],
+    [11, 2, 0],
+    [12, 1, 2],
+    [13, 2, 1],
+    [14, 2, 5],
+    [15, 1, 6]
   ],
-  "text": "Prof Albert Einstein wants to sit next to Marie Curie. Wolfgang Pauli and Paul Dirac must not sit at the same table. Students and professors should alternate. Max Planck would like to dance on the moon. Pauli must sit next to Meitner.",
+  "text": "Isaac Newton darf nicht mit Bohr an einem Tisch sitzen. Professoren und Studenten dürfen ebenfalls nicht an denselben Tischen sitzen. Hallo. Niemand darf alleine sitzen",
   "ext": {
-    "key": "2ce958d82bafed33",
+    "key": "144222d9b674007d",
     "spans": [
-      [0, 54],
-      [55, 116],
-      [117, 158],
-      [159, 202],
-      [203, 234]
+      [0, 55],
+      [56, 133],
+      [134, 140],
+      [141, 168]
     ],
     "rules": [
-      ["Wolfgang Pauli", "different_table", "Paul Dirac", 5, [1], []],
-      ["Wolfgang Pauli", "next_to", "Lise Meitner", 5, [4], ["'Pauli' read as 'Wolfgang Pauli'", "'Meitner' read as 'Lise Meitner'"]],
-      ["Prof Albert Einstein", "next_to", "Marie Curie", 3, [0], []],
-      ["tag:student", "alternating", "tag:professor", 3, [2], []]
+      ["Isaac Newton", "not_next_to", "Niels Bohr", 5, [0], []],
+      ["tag:professor", "different_table", "tag:student", 5, [1], ["'Professoren' read as 'professor' (possible misspelling)", "'Studenten' read as 'student' (possible misspelling)"]]
     ],
     "marked": [3],
     "rejected": []

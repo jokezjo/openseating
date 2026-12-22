@@ -6,6 +6,8 @@ a focus point ("focus:stage"). alternating is only allowed between tags.
 The matrix M has shape (N, N, 6) over PAIR_RELATIONS: M[a, b, r] is the strength of
 A's wish of relation r about B. Rules are directed, so M[a, b] and M[b, a] are separate.
 sit_alone has no partner (B = None) and is stored as A's wish about A: M[a, a, SIT_ALONE].
+not_alone is its opposite and stored in the same place with a negative sign, so it rewards
+having people around instead of punishing it.
 Every rule counts as it is; two rules with the same A, relation and B add up.
 """
 
@@ -17,9 +19,10 @@ PAIR_RELATIONS = ["next_to", "not_next_to", "same_table", "different_table", "si
 NEXT_TO, NOT_NEXT_TO, SAME_TABLE, DIFFERENT_TABLE, SIT_ALONE, ALTERNATING = range(len(PAIR_RELATIONS))
 FOCUS_RELATIONS = ["close_to", "far_from"]  # wishes about a focus point (scored per person and seat)
 CLOSE_TO, FAR_FROM = range(len(FOCUS_RELATIONS))
-RELATIONS = PAIR_RELATIONS + FOCUS_RELATIONS
+NOT_ALONE = "not_alone"  # the opposite of sit_alone, stored as -strength in M[a, a, SIT_ALONE]
+RELATIONS = PAIR_RELATIONS + [NOT_ALONE] + FOCUS_RELATIONS
 TAG_ONLY = ["alternating"]  # relations allowed only between two tags
-NO_PARTNER = ["sit_alone"]  # relations whose B is None
+NO_PARTNER = ["sit_alone", NOT_ALONE]  # relations whose B is None
 MAX_STRENGTH = 5
 
 # Pairs of relations that contradict each other (used for warnings).
@@ -86,7 +89,10 @@ def build_matrix(rules, names):
     index = {name: i for i, name in enumerate(names)}
     M = np.zeros((len(names), len(names), len(PAIR_RELATIONS)))
     for a, relation, b, strength in rules:
-        M[index[a], index[a if b is None else b], PAIR_RELATIONS.index(relation)] += strength
+        if relation == NOT_ALONE:
+            M[index[a], index[a], SIT_ALONE] -= strength
+        else:
+            M[index[a], index[a if b is None else b], PAIR_RELATIONS.index(relation)] += strength
     return M
 
 

@@ -11,7 +11,6 @@ from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QDrag, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QApplication, QGraphicsItem, QGraphicsScene, QGraphicsView, QMenu, QMessageBox
 
-from people import all_tags
 from room import rotate
 from i18n import tr
 
@@ -38,9 +37,9 @@ def short_name(name):
     return " ".join([parts[0], *(p[0] + "." for p in parts[1:-1]), parts[-1]])
 
 
-def tag_colors(tags):
-    """{tag: QColor} for a sorted list of all tags."""
-    return {t: QColor(TAG_COLORS[i % len(TAG_COLORS)]) for i, t in enumerate(tags)}
+def tag_colors(indices):
+    """{tag: QColor} from the project's {tag: palette index}."""
+    return {t: QColor(TAG_COLORS[i % len(TAG_COLORS)]) for t, i in indices.items()}
 
 
 def to_scene(x, y):
@@ -438,7 +437,7 @@ class RoomView(QGraphicsView):
         self.scene().clear()
         built = self.project.built_tables()
         overlaps = self.project.overlapping_seats(built) if built else set()
-        self.colors = tag_colors(all_tags(self.project.people))
+        self.colors = tag_colors(self.project.colour_indices())
         for spec, table in zip(self.project.tables, built):
             item = TableItem(self, spec, table, overlaps)
             item.add_to(self.scene())
@@ -448,6 +447,7 @@ class RoomView(QGraphicsView):
             hint.setDefaultTextColor(QColor("#888"))
         area = self.scene().itemsBoundingRect()
         self.setSceneRect(area.adjusted(-3000, -3000, 3000, 3000))
+        self.viewport().update()  # every item was replaced: repaint all, or old name blocks can leave traces
 
     def selected_specs(self):
         return [i.spec for i in self.scene().selectedItems() if isinstance(i, TableItem)]

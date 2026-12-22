@@ -120,3 +120,16 @@ def test_renamed_person_in_old_rules_gives_clear_error():
     with pytest.raises(ValueError, match="'A'"):
         project.search_input()
     project.check_room()  # the room itself is fine
+
+
+def test_tag_keeps_its_colour_when_other_tags_come_and_go():
+    project = Project([Person("A", ["mint"]), Person("B", ["zebra"])])
+    before = project.colour_indices()
+    project.people.append(Person("C", ["apple"]))  # sorts before both
+    after = project.colour_indices()
+    assert after["mint"] == before["mint"] and after["zebra"] == before["zebra"]
+    assert after["apple"] not in before.values()
+    project.people.pop(0)  # "mint" is gone, its colour is free again
+    project.people.append(Person("D", ["new"]))
+    assert project.colour_indices()["new"] == before["mint"]
+    assert Project.from_json(project.to_json()).colour_indices() == project.colour_indices()
