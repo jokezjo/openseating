@@ -27,7 +27,7 @@ def test_session_round_trip(tmp_path):
     assert loaded.to_json() == project.to_json()
     assert loaded.rules_current()
     lines = path.read_text().splitlines()
-    assert any(line.strip().startswith('["A", [], 1, 0]') for line in lines)  # one person per line
+    assert any(line.strip().startswith('["A", [], 1, 0, 0, null]') for line in lines)  # one person per line
 
 
 def test_place_swaps_and_unseats():
@@ -133,3 +133,28 @@ def test_tag_keeps_its_colour_when_other_tags_come_and_go():
     project.people.append(Person("D", ["new"]))
     assert project.colour_indices()["new"] == before["mint"]
     assert Project.from_json(project.to_json()).colour_indices() == project.colour_indices()
+
+
+def test_placeholder_guest_sits_at_the_hosts_table_and_becomes_a_person_when_renamed():
+    project = Project([Person("Anna", ["family"]), Person("Max")])
+    project.tables = [project.new_table(seats=2), project.new_table(seats=2)]
+    project.tables[1].x = 5
+    guest = project.add_placeholder("Anna")
+    assert guest == "Anna's Guest 1" and project.add_placeholder("Anna") == "Anna's Guest 2"
+    assert project.person(guest).tags == ["family"]
+    key = project.extraction_key()  # placeholders do not touch the text's names: no new extraction
+    project.remove_person("Anna's Guest 2")
+    assert project.extraction_key() == key
+    M, room, fixed, seat_list = project.search_input()
+    seat_of, _ = find_seating(M, room, seed=0)
+    project.apply_seating(seat_of, seat_list)
+    assert project.seat_of["Anna"][0] == project.seat_of[guest][0]
+    project.rename(guest, "Tom")
+    tom = project.person("Tom")
+    assert not tom.placeholder and tom.guest_of == "Anna" and "Tom" in project.seat_of
+    project.rename("Anna", "Anna Schmidt")
+    assert tom.guest_of == "Anna Schmidt"
+    loaded = Project.from_json(project.to_json())
+    assert loaded.person("Tom").guest_of == "Anna Schmidt"
+    project.remove_person("Anna Schmidt")
+    assert tom.guest_of is None

@@ -1,9 +1,9 @@
-; Inno Setup script: the Windows installer (Sitzordnung-Setup-<version>.exe).
-; Built by .github/workflows/release.yml after PyInstaller has made dist\Sitzordnung\:
-;   iscc /DAppVersion=1.2.3 packaging\sitzordnung.iss
+; Inno Setup script: the Windows installer (OpenSeating-Setup-<version>.exe).
+; Built by .github/workflows/release.yml after PyInstaller has made dist\OpenSeating\:
+;   iscc /DAppVersion=1.2.3 packaging\openseating.iss
 ;
 ; What it does:
-; - installs for the current user only (no admin rights) into %LOCALAPPDATA%\Programs\Sitzordnung
+; - installs for the current user only (no admin rights) into %LOCALAPPDATA%\Programs\OpenSeating
 ; - downloads the language model in two parts from the GitHub release "model-qwen3.5-4b"
 ;   (GitHub allows at most 2 GB per file), joins them and checks the SHA-256
 ; - skips the download when an intact model is already installed (updates) or when the
@@ -14,27 +14,28 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define AppName "Sitzordnung"
+#define AppName "OpenSeating"
 #define ModelFile "Qwen3.5-4B-Q4_K_M.gguf"
 #define ModelSize 2740937888
 #define ModelSHA256 "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
-#define ModelURL "https://github.com/jokezjo/seating_order/releases/download/model-qwen3.5-4b/"
+#define ModelURL "https://github.com/jokezjo/OpenSeating/releases/download/model-qwen3.5-4b/"
 
 [Setup]
 AppId={{6E0C7A52-3F4B-4D7E-9B1A-5C2E8F9D4A61}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Johannes Jeutner
-AppPublisherURL=https://github.com/jokezjo/seating_order
+AppPublisherURL=https://github.com/jokezjo/OpenSeating
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=yes
-UninstallDisplayIcon={app}\Sitzordnung.exe
+UninstallDisplayIcon={app}\OpenSeating.exe
 OutputDir=..\dist
-OutputBaseFilename=Sitzordnung-Setup-{#AppVersion}
+OutputBaseFilename=OpenSeating-Setup-{#AppVersion}
 LicenseFile=..\LICENSE
 Compression=lzma2
+SetupIconFile=setup.ico
 SolidCompression=yes
 WizardStyle=modern
 ; the model needs room too: 2.7 GB parts + 2.7 GB joined file while joining
@@ -59,15 +60,15 @@ de.BadModel=Das heruntergeladene Sprachmodell ist beschädigt (Prüfsumme stimmt
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
 
 [Files]
-Source: "..\dist\Sitzordnung\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\OpenSeating\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Sitzordnung.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Sitzordnung.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\OpenSeating.exe"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\OpenSeating.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Sitzordnung.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\OpenSeating.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; everything the program created: its folder (program + model) and its settings

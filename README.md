@@ -1,18 +1,20 @@
-# Sitzordnung
+# OpenSeating
+
+**Sitzordnungen aus Wünschen erstellen · Create seating orders from wishes**
 
 *[English below](#english)*
 
-Sitzordnung erstellt Sitzpläne aus einer Namensliste und frei geschriebenen Wünschen
-wie „Anna möchte neben Max sitzen. Tom und Lisa nicht am selben Tisch.“
+OpenSeating erstellt Sitzpläne aus einer Namensliste und frei geschriebenen Wünschen
+wie „Marie Curie möchte neben Niels Bohr sitzen. Newton und Bohr nicht am selben Tisch.“
 Ein Sprachmodell läuft **lokal auf deinem PC** und macht aus dem Text Regeln.
 Danach sucht das Programm eine Sitzordnung, die möglichst viele Wünsche erfüllt.
 Keine Daten verlassen deinen Computer.
 
 ## ⬇ Download
 
-**[Neueste Version herunterladen](https://github.com/jokezjo/seating_order/releases/latest)**
+**[Neueste Version herunterladen](https://github.com/jokezjo/OpenSeating/releases/latest)**
 
-Lade `Sitzordnung-Setup.exe` herunter und starte die Datei. Es werden keine Administratorrechte gebraucht.
+Lade `OpenSeating-Setup.exe` herunter und starte die Datei. Es werden keine Administratorrechte gebraucht.
 Während der Installation wird das Sprachmodell (etwa 2,7 GB) geladen, du brauchst also einmal Internet.
 
 Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
@@ -20,7 +22,7 @@ Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
 ## Erste Schritte
 
 1. **Namen importieren** (oben rechts): eine `.csv`- oder `.txt`-Datei mit einer Person pro Zeile, siehe unten.
-2. **Tags vergeben**, zum Beispiel „Schüler“ und „Lehrer“, direkt in der Liste.
+2. **Tags vergeben**, zum Beispiel „Studentin“ und „Professor“, direkt in der Liste.
 3. **Tische hinzufügen** mit **+** unten links:
    - Klick auf einen Tisch: verschieben, drehen und Größe ändern.
    - Doppelklick: Form, Plätze und Namen bearbeiten.
@@ -28,36 +30,57 @@ Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
    Mit dem Schloss am Namen bleiben sie dort fest.
 5. **Wünsche aufschreiben** (unten rechts) und **Text absenden**.
 
+Beispiel für Wünsche:
+
+> Marie Curie möchte neben Niels Bohr sitzen. Isaac Newton soll nicht mit Bohr an einem Tisch sitzen.
+> Professoren und Studenten sollen an verschiedenen Tischen sitzen. Wolfgang Pauli möchte allein sitzen.
+> Emmy Noether soll nicht allein sitzen.
+
+Eine fertige Beispieldatei liegt in [`examples/`](examples/): `names.txt` zum Importieren und `demo.json` zum Öffnen.
+
 Danach kannst du Personen mit der Maus auf andere Plätze ziehen und so tauschen.
 Rechtsklick auf einen Platz: „Vom Platz nehmen“.
 
 ### Format der Namensdatei
 
 ```
-Anna Schmidt,Schüler
-Max Müller,Schüler,Chor
-Prof. Lena Wolf,Lehrer
+Marie Curie,Professorin,Chemie
+Niels Bohr,Professor
+Lise Meitner,Studentin,Chemie
 Tom Becker
 ```
 
 Zuerst der Name, danach beliebig viele Tags, alles mit Kommas getrennt. Eine Kopfzeile `Names,Tags` wird übersprungen.
+
+## Datenschutz (z. B. für Schulen)
+
+OpenSeating arbeitet **komplett offline**. Namen, Tags, Wünsche und Sitzpläne werden nur auf deinem
+Computer verarbeitet und gespeichert. Es gibt kein Benutzerkonto, keine Cloud, keine Statistik und keine
+Übertragung an Dritte. Das Internet wird nur einmal bei der Installation gebraucht, um das Sprachmodell
+herunterzuladen. Damit eignet sich das Programm auch für personenbezogene Daten wie Schülernamen.
+
+## Fehler gefunden?
+
+Bitte melde ihn als [Issue auf GitHub](https://github.com/jokezjo/OpenSeating/issues/new):
+Was hast du gemacht, was ist passiert, was hast du erwartet? Ein Screenshot hilft.
+Bitte keine echten Namen von Schülerinnen, Schülern oder Gästen hochladen.
 
 ---
 
 <a id="english"></a>
 # English
 
-Sitzordnung builds seating plans from a list of names and freely written wishes
-such as "Anna wants to sit next to Max. Tom and Lisa not at the same table."
+OpenSeating builds seating plans from a list of names and freely written wishes
+such as "Marie Curie wants to sit next to Niels Bohr. Newton and Bohr not at the same table."
 A language model runs **locally on your PC** and turns the text into rules.
 The program then searches for a seating order that fulfils as many wishes as possible.
 No data leaves your computer.
 
 ## ⬇ Download
 
-**[Download the latest version](https://github.com/jokezjo/seating_order/releases/latest)**
+**[Download the latest version](https://github.com/jokezjo/OpenSeating/releases/latest)**
 
-Download `Sitzordnung-Setup.exe` and run it. No administrator rights are needed.
+Download `OpenSeating-Setup.exe` and run it. No administrator rights are needed.
 The installer downloads the language model (about 2.7 GB), so you need internet once.
 
 Windows comes first, Linux follows soon and macOS later.
@@ -73,10 +96,31 @@ Windows comes first, Linux follows soon and macOS later.
    The lock next to the name keeps them in place.
 5. **Write the wishes** (bottom right) and press **Submit Text**.
 
+Example wishes:
+
+> Marie Curie wants to sit next to Niels Bohr. Isaac Newton must not share a table with Bohr.
+> Professors and students should sit at different tables. Wolfgang Pauli wants to sit alone.
+> Emmy Noether should not sit alone.
+
+Ready-made examples are in [`examples/`](examples/): `names.txt` to import and `demo.json` to open.
+
 Afterwards you can drag people onto other seats to swap them.
 Right click a seat to remove someone from it.
 
 The interface language (German or English) can be changed in the settings (⚙ top right).
+
+## Privacy (e.g. for schools)
+
+OpenSeating works **completely offline**. Names, tags, wishes and seating plans are only processed and
+stored on your computer. There is no account, no cloud, no analytics and nothing is sent to third parties.
+The internet is only needed once during installation, to download the language model.
+This makes the program suitable for personal data such as pupils' names.
+
+## Found a bug?
+
+Please report it as an [issue on GitHub](https://github.com/jokezjo/OpenSeating/issues/new):
+what did you do, what happened, what did you expect? A screenshot helps.
+Please do not upload real names of pupils or guests.
 
 ---
 
@@ -115,8 +159,8 @@ More background on how the program works is in [docs/design-notes.md](docs/desig
 
 | What | Windows | Linux |
 |---|---|---|
-| Program and default model | `%LOCALAPPDATA%\Programs\Sitzordnung` | (follows with the Linux version) |
-| Settings | `%APPDATA%\Sitzordnung\settings.json` | `~/.config/sitzordnung/settings.json` |
+| Program and default model | `%LOCALAPPDATA%\Programs\OpenSeating` | (follows with the Linux version) |
+| Settings | `%APPDATA%\OpenSeating\settings.json` | `~/.config/openseating/settings.json` |
 | Your seating plans | wherever you save them | wherever you save them |
 
 "Uninstall everything" in the settings, or Windows → Settings → Apps, removes the program, the model

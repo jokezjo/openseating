@@ -21,6 +21,8 @@ class Person:
     tags: list[str] = field(default_factory=list)
     locked: bool = False  # a locked person keeps their (hand-picked) seat during the search
     excluded: bool = False  # left out of the search for now (e.g. seated in a later step)
+    placeholder: bool = False  # a guest whose name is not known yet ("Anna's Guest 1"); renaming ends it
+    guest_of: str | None = None  # host: the guest gets an automatic same_table wish with them
 
 
 @dataclass

@@ -21,6 +21,31 @@ def _draw(kind, p, c):
     if kind == "plus":
         p.drawLine(QPointF(c.x() - r, c.y()), QPointF(c.x() + r, c.y()))
         p.drawLine(QPointF(c.x(), c.y() - r), QPointF(c.x(), c.y() + r))
+    elif kind in ("add_person", "add_placeholder", "add_table"):  # the object, with a small + at the top right
+        if kind == "add_placeholder":  # dashed outline: someone whose name is not known yet
+            pen = p.pen()
+            pen.setDashPattern([1.5, 1.5])
+            p.setPen(pen)
+        if kind in ("add_person", "add_placeholder"):  # head + shoulders
+            p.drawEllipse(QPointF(c.x() - r * 0.3, c.y() - r * 0.35), r * 0.35, r * 0.35)
+            body = QPainterPath(QPointF(c.x() - r * 1.0, c.y() + r))
+            body.cubicTo(QPointF(c.x() - r * 1.0, c.y() + r * 0.1), QPointF(c.x() + r * 0.4, c.y() + r * 0.1),
+                         QPointF(c.x() + r * 0.4, c.y() + r))
+            p.drawPath(body)
+        else:  # table seen slightly from above, like the chair in the app icon
+            back, front, foot = c.y() + r * 0.05, c.y() + r * 0.45, c.y() + r
+            top = [QPointF(c.x() - r * 0.55, back), QPointF(c.x() + r * 0.75, back),
+                   QPointF(c.x() + r * 0.45, front), QPointF(c.x() - r * 1.0, front)]
+            p.drawPolygon(QPolygonF(top))
+            for x in (c.x() - r * 1.0, c.x() + r * 0.45):  # front legs
+                p.drawLine(QPointF(x, front), QPointF(x, foot))
+            p.drawLine(QPointF(c.x() + r * 0.75, back), QPointF(c.x() + r * 0.75, c.y() + r * 0.75))  # back leg
+        pen = p.pen()
+        pen.setStyle(Qt.PenStyle.SolidLine)
+        p.setPen(pen)
+        px, py, pr = c.x() + r * 0.65, c.y() - r * 0.6, r * 0.35
+        p.drawLine(QPointF(px - pr, py), QPointF(px + pr, py))
+        p.drawLine(QPointF(px, py - pr), QPointF(px, py + pr))
     elif kind == "home":  # house: roof + body with a door
         p.drawPolyline(QPolygonF([QPointF(c.x() - r, c.y()), QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y())]))
         p.drawPolyline(QPolygonF([QPointF(c.x() - r * 0.7, c.y() - r * 0.2), QPointF(c.x() - r * 0.7, c.y() + r),

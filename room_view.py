@@ -62,8 +62,14 @@ def draw_lock(painter, rect, locked):
     painter.restore()
 
 
-def name_lines(name):
-    """("Richard P.", "Feynman"): first name (+ middle initials) above the last name."""
+def name_lines(name, host=None):
+    """("Richard P.", "Feynman"): first name (+ middle initials) above the last name.
+    A placeholder named after its host keeps the host on one line: ("Anna Schmidt's", "Guest 1")."""
+    if host and host in name:
+        before, after = name.split(host, 1)
+        glued, _, rest = after.partition(" ")  # "'s" belongs to the host's line
+        lines = (before.strip(), short_name(host) + glued, rest.strip())
+        return tuple(line for line in lines if line)
     parts = short_name(name).split()
     return (" ".join(parts[:-1]), parts[-1]) if len(parts) > 1 else (name,)
 
@@ -92,7 +98,8 @@ class SeatItem(QGraphicsItem):
             self.block = QRectF()
             return
         metrics = QFontMetricsF(self.font)
-        self.lines = name_lines(self.name)
+        person = self.view.project.person(self.name)
+        self.lines = name_lines(self.name, person.guest_of if person.placeholder else None)
         self.number = f"{self.chair + 1}."
         self.number_w = metrics.horizontalAdvance(self.number)
         text_w = max(metrics.horizontalAdvance(line) for line in self.lines)
@@ -145,11 +152,16 @@ class SeatItem(QGraphicsItem):
         if self.overlapping:
             painter.setPen(edge)
         else:
-            painter.setPen(QPen(QColor("#222"), 2 if person.locked else 1))
+            pen = QPen(QColor("#222"), 2 if person.locked else 1)
+            if person.placeholder:  # name not known yet
+                pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(block)
         painter.setPen(QColor("#111"))
-        painter.setFont(self.font)
+        font = QFont(self.font)
+        font.setItalic(person.placeholder)
+        painter.setFont(font)
         x = block.left() + PAD
         painter.drawText(QRectF(x, block.top(), self.number_w, block.height()),
                          Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.number)

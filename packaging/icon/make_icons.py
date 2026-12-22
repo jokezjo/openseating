@@ -1,8 +1,9 @@
 """Draws the app icon (app.png/.ico) and the installer icon (setup.png/.ico) from the chair sketch.
 Run: .venv/bin/python packaging/icon/make_icons.py"""
+import struct
 import sys
 from pathlib import Path
-from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
+from PySide6.QtCore import QBuffer, QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPen, QPolygonF
 
 SIZE = 1024
@@ -33,16 +34,34 @@ def draw(dark, arrow):
     for line in LINES:
         p.drawPolyline(QPolygonF([QPointF(ox + x * scale, oy + y * scale) for x, y in line]))
     if arrow:  # blue download arrow, top right
-        blue, cx = QColor("#2f80ed"), 800
-        p.setPen(QPen(blue, 56, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        p.drawLine(QLineF(cx, 110, cx, 300))
-        p.drawPolyline(QPolygonF([QPointF(cx - 85, 220), QPointF(cx, 305), QPointF(cx + 85, 220)]))
+        cx = 850
+        shaft, head = QLineF(cx, 90, cx, 270), [QPointF(cx - 80, 195), QPointF(cx, 275), QPointF(cx + 80, 195)]
+        for color, width in [(bg, 110), (QColor("#2f80ed"), 52)]:  # background border first, so it stands apart
+            p.setPen(QPen(color, width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            p.drawLine(shaft)
+            p.drawPolyline(QPolygonF(head))
     p.end()
     return img
+
+
+def save_ico(img, path, sizes=(256, 64, 48, 32, 24, 16)):
+    """Windows .ico with several sizes, each stored as PNG (Qt itself writes only one size)."""
+    pngs = []
+    for size in sizes:
+        buffer = QBuffer()
+        buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+        img.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).save(buffer, "PNG")
+        pngs.append(bytes(buffer.data()))
+    header = struct.pack("<HHH", 0, 1, len(sizes))
+    offset, entries = 6 + 16 * len(sizes), b""
+    for size, png in zip(sizes, pngs):
+        entries += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
+        offset += len(png)
+    path.write_bytes(header + entries + b"".join(pngs))
 
 
 app = QGuiApplication(sys.argv)
 for name, dark, arrow in [("app", False, False), ("setup", True, True)]:
     img = draw(dark, arrow)
     img.save(str(HERE / f"{name}.png"))
-    img.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).save(str(HERE / f"{name}.ico"))
+    save_ico(img, HERE / f"{name}.ico")

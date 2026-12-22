@@ -156,10 +156,10 @@ Run: `.venv/bin/python gui.py [session.json]`. Example: `examples/demo.json`, na
   - a custom model path; if that file is missing, there is a warning at startup and the default model is used
   - links to the docs and the repo
   - "Uninstall everything", which starts the Inno Setup uninstaller and quits
-  - The settings are saved as JSON in the user's config folder (`%APPDATA%\Sitzordnung`, `~/.config/sitzordnung`).
+  - The settings are saved as JSON in the user's config folder (`%APPDATA%\OpenSeating`, `~/.config/openseating`).
 - **Translation** (`i18n.py`): `tr("English text", **values)`. The English text is the key, and `DE` holds the German texts. A missing translation shows the English text. The language applies after a restart.
 - **Installation (decided):**
-  - per-user installer (Inno Setup) into `%LOCALAPPDATA%\Programs\Sitzordnung`, no admin rights
+  - per-user installer (Inno Setup) into `%LOCALAPPDATA%\Programs\OpenSeating`, no admin rights
   - The model is split into parts (each under GitHub's 2 GB limit for release files) and attached to the release. The installer downloads the parts, joins them and checks the SHA-256.
   - Updates keep an intact model. If the settings name an existing custom model, the default model isn't downloaded.
   - The uninstaller removes the program folder, the model and the settings folder. Saved seating plans and custom model files are kept.
@@ -176,4 +176,7 @@ A tag keeps its colour: the project stores {tag: palette index} ("colors" in the
 "X should not sit alone" / "Nobody should sit alone" (everyone). Score s * min(crowding, 1): the first neighbour counts fully, more add nothing, so a lonely person gains more from one neighbour than anyone from a second. (First built as the linear opposite of sit_alone; then a person could stay alone while others got second neighbours.) Not a sum over pairs, so improve() adds its change separately (seating.needs_delta, checked by brute force in the tests). A swap leaves everyone else's crowding unchanged; only moves to empty seats touch the neighbours.
 
 ## Installer (Windows)
-PyInstaller folder build (`packaging/sitzordnung.spec`) + Inno Setup (`packaging/sitzordnung.iss`), built by GitHub Actions on a `v*` tag (`.github/workflows/release.yml`). The model lives on its own release `model-qwen3.5-4b` in two parts (uploaded once by `model.yml`), so app releases stay ~100 MB and never re-upload 2.7 GB. llama.cpp is compiled with GGML_NATIVE=OFF so it runs on any AVX2 CPU, not only on the build machine's. Uninstall removes program, model and settings; user-chosen files (plans, custom model) stay. Tested under Wine with Inno Setup 7.1.1: fresh install with download + join + checksum, update without download, custom model skip, missing release aborts cleanly, uninstall cleanup. See docs/releasing.md.
+PyInstaller folder build (`packaging/openseating.spec`) + Inno Setup (`packaging/openseating.iss`), built by GitHub Actions on a `v*` tag (`.github/workflows/release.yml`). The model lives on its own release `model-qwen3.5-4b` in two parts (uploaded once by `model.yml`), so app releases stay ~100 MB and never re-upload 2.7 GB. llama.cpp is compiled with GGML_NATIVE=OFF so it runs on any AVX2 CPU, not only on the build machine's. Uninstall removes program, model and settings; user-chosen files (plans, custom model) stay. Tested under Wine with Inno Setup 7.1.1: fresh install with download + join + checksum, update without download, custom model skip, missing release aborts cleanly, uninstall cleanup. See docs/releasing.md.
+
+## Placeholder guests
+"+1"s whose name is not known yet. `Person.placeholder` (shown italic/dashed, cleared on rename) and `Person.guest_of` (host; kept after rename). The search adds a normal-strength same_table wish guest→host. Placeholders take the host's tags and are not passed to the language model, so adding or removing one does not force a new extraction. Default name "{host}'s Guest {n}" (DE "Gast {n} von {host}"); the export will offer printing them as empty blocks.

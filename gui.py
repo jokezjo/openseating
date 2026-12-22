@@ -70,7 +70,7 @@ class SolveWorker(QThread):
                     from extraction import Extractor  # imports llama-cpp only when needed
                     _extractor = Extractor(model_path())
                 self.progress.emit(0.0, tr("Extracting rules…"))
-                result = _extractor.extract(p.text, p.names(), all_tags(p.people), cancel=lambda: self.stop,
+                result = _extractor.extract(p.text, [q.name for q in p.named()], all_tags(p.named()), cancel=lambda: self.stop,
                                             progress=lambda f: self.progress.emit(0.5 * f, tr("Extracting rules…")))
                 p.extraction = {"key": p.extraction_key(), "spans": result.sentences, "rules": result.rules,
                                 "marked": result.marked, "rejected": result.rejected,
@@ -262,7 +262,7 @@ class MainWindow(QMainWindow):
     def _room_controls(self):
         row = QHBoxLayout()
         row.setContentsMargins(4, 2, 4, 4)
-        row.addWidget(symbol_button("plus", tr("Add a table"), self.add_table))
+        row.addWidget(symbol_button("add_table", tr("Add a table"), self.add_table))
         row.addWidget(symbol_button("home", tr("Show the whole room"), self.room.reset_view))
         clear = QPushButton(tr("Clear seats"))
         clear.setToolTip(tr("Unseat everyone (also locked people)"))
@@ -337,7 +337,7 @@ class MainWindow(QMainWindow):
 
     def update_title(self):
         name = Path(self.path).name if self.path else tr("unsaved")
-        self.setWindowTitle(f"Sitzordnung — {name}{' *' if self.dirty else ''}")
+        self.setWindowTitle(f"OpenSeating — {name}{' *' if self.dirty else ''}")
 
     # --- tables and seats
     def add_table(self):

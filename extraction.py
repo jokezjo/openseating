@@ -91,8 +91,8 @@ Relations:
 
 Strength of a wish:
 - weak: slight preference ("would rather", "if possible", "ideally")
-- normal: a plain wish ("wants to", "does not want to")
-- strong: insistence ("absolutely", "must", "really cannot stand", "under no circumstances")
+- normal: a plain wish or rule, also when it is phrased as a ban or duty ("wants to", "does not want to", "should", "must not", "may not", "soll", "darf nicht"). This is the usual case.
+- strong: only with an extra emphasis word ("absolutely", "under no circumstances", "really cannot stand", "auf keinen Fall", "unbedingt", "niemals")
 
 Instructions:
 - A rule belongs only to the person who HAS the wish. Never add the reverse wish of the partner unless the text says the partner wants it too.
@@ -100,6 +100,8 @@ Instructions:
   "Anna and Max both want to sit together." -> two rules: Anna next_to Max, Max next_to Anna.
 - A person who is only mentioned, or who does not mind, gets no rule.
 - Pay attention to negation: "does not want to sit next to" is not_next_to. Seat = next_to / not_next_to, table = same_table / different_table.
+  Any mention of a table ("at a table", "share a table", "an einem Tisch", "am selben Tisch") is same_table / different_table, never next_to / not_next_to.
+  "Professors and students must not sit at the same tables." -> PERSON the tag "professor", different_table, PARTNER the tag "student" (normal).
 - Use sit_alone only if the text says the person wants to be alone. "should not sit alone" is not_alone, never sit_alone.
 - "Nobody should sit alone" / "No one alone" -> PERSON "everyone", not_alone.
 - Resolve pronouns and short follow-up sentences (like "And alone.") to the person they are about, and list every sentence number a rule comes from.

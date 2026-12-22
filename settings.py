@@ -1,9 +1,9 @@
 """App settings (language, custom model) and where the program's files live.
 
 Settings are one small JSON file in the user's config folder:
-  Windows: %APPDATA%\\Sitzordnung\\settings.json
-  Linux:   ~/.config/sitzordnung/settings.json   (or $XDG_CONFIG_HOME)
-  macOS:   ~/Library/Application Support/Sitzordnung/settings.json
+  Windows: %APPDATA%\\OpenSeating\\settings.json
+  Linux:   ~/.config/openseating/settings.json   (or $XDG_CONFIG_HOME)
+  macOS:   ~/Library/Application Support/OpenSeating/settings.json
 The uninstaller deletes that folder too, so nothing is left behind.
 """
 
@@ -12,10 +12,10 @@ import os
 import sys
 from pathlib import Path
 
-APP = "Sitzordnung"
+APP = "OpenSeating"
 MODEL_FILE = "Qwen3.5-4B-Q4_K_M.gguf"
-DOCS_URL = "https://github.com/jokezjo/seating_order/tree/main/docs"
-REPO_URL = "https://github.com/jokezjo/seating_order"
+DOCS_URL = "https://github.com/jokezjo/OpenSeating/tree/main/docs"
+REPO_URL = "https://github.com/jokezjo/OpenSeating"
 DEFAULTS = {"language": "en", "model": None}  # model: path to a custom .gguf, None = default model
 
 

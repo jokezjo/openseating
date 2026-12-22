@@ -57,10 +57,13 @@ class PeoplePanel(QWidget):
         self.search = QLineEdit(placeholderText=tr("Search name or tag…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.apply_filter)
-        add_button = symbol_button("plus", tr("Add a person"), self.add_person)
+        add_button = symbol_button("add_person", tr("Add a person"), self.add_person)
+        placeholder_button = symbol_button("add_placeholder", tr("Add a placeholder guest (name not known yet)"),
+                                           lambda: self.add_placeholder())
         top.addWidget(self.import_button)
         top.addWidget(help_button)
         top.addWidget(add_button)
+        top.addWidget(placeholder_button)
         top.addWidget(self.search, 1)
         layout.addLayout(top)
 
@@ -100,6 +103,11 @@ class PeoplePanel(QWidget):
                      QTableWidgetItem(seat_text)]
             cells[SEAT].setFlags(cells[SEAT].flags() & ~Qt.ItemFlag.ItemIsEditable)
             for col, item in enumerate(cells):
+                if person.placeholder:
+                    font = item.font()
+                    font.setItalic(True)
+                    item.setFont(font)
+                    item.setToolTip(tr("Placeholder: rename it once the name is known"))
                 if person.excluded:
                     item.setForeground(EXCLUDED_FG)
                     item.setToolTip(tr("Excluded from seating (right click to include)"))
@@ -177,12 +185,31 @@ class PeoplePanel(QWidget):
         self.on_change()
         self.table.scrollToBottom()
 
+    def add_placeholder(self, host=None):
+        """Ask whose guest it is (pre-selected: the clicked or selected person), then add it."""
+        if host is None:
+            nobody = tr("(nobody)")
+            hosts = [p.name for p in self.project.named()]
+            row = self.table.currentRow()
+            current = self.project.people[row].name if 0 <= row < len(self.project.people) else None
+            start = hosts.index(current) + 1 if current in hosts else 0
+            host, ok = QInputDialog.getItem(self, tr("Add placeholder"), tr("Placeholder guest of:"),
+                                            [nobody, *hosts], start, False)
+            if not ok:
+                return
+            host = None if host == nobody else host
+        self.project.add_placeholder(host)
+        self.on_change()
+        self.table.scrollToBottom()
+
     def context_menu(self, pos):
         row = self.table.rowAt(pos.y())
         person = self.project.people[row] if row >= 0 else None
         menu = QMenu(self)
         add = menu.addAction(tr("Add person"))
-        exclude = remove = None
+        exclude = remove = guest = None
+        if person and not person.placeholder:
+            guest = menu.addAction(tr("Add a guest of {name}", name=person.name))
         if person:
             exclude = menu.addAction(tr("Include in seating") if person.excluded else tr("Exclude from seating"))
             remove = menu.addAction(tr("Delete person"))
@@ -191,6 +218,8 @@ class PeoplePanel(QWidget):
             return
         if chosen is add:
             self.add_person()
+        elif chosen is guest:
+            self.add_placeholder(person.name)
         elif chosen is exclude:
             self.project.set_excluded(person.name, not person.excluded)
             self.on_change()

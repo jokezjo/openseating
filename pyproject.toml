@@ -1,7 +1,7 @@
 [project]
-name = "sitzordnung"
+name = "openseating"
 version = "0.1.0"
-description = "Seating plans from free-text wishes"
+description = "OpenSeating: create seating orders from wishes"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 authors = [{ name = "Johannes Jeutner" }]

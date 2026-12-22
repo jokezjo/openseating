@@ -4,7 +4,7 @@ The GUI only shows and edits a Project; saving, the search and the drawing all r
 
 Session file: dense JSON (no spaces, short keys, coordinates rounded to mm):
   {"v": 1,
-   "people": [[name, [tags], locked, excluded], ...],
+   "people": [[name, [tags], locked, excluded, placeholder, host or null], ...],
    "tables": [[id, number, name, shape, x, y, length, width, seats, rotation, long_sides_only, anchor_x, anchor_y], ...],
    "seats":  [[person index, table id, chair], ...],
    "text":   the rule text,
@@ -17,10 +17,9 @@ import json
 import os
 from dataclasses import dataclass, field, replace
 
-from extraction import Rule, kind
+from extraction import STRENGTHS, Rule, kind
 from i18n import tr
-from people import all_tags
-from people import Person, expand_rules
+from people import Person, all_tags, expand_rules
 from relations import build_matrix
 from room import Room, Table, find_overlaps
 
@@ -111,6 +110,20 @@ class Project:
     def names(self):
         return [p.name for p in self.people]
 
+    def named(self):
+        """People with a real name: the ones the text can talk about (placeholders cannot)."""
+        return [p for p in self.people if not p.placeholder]
+
+    def add_placeholder(self, host=None):
+        """Add a placeholder guest ("Anna's Guest 1", or "Guest 1" without host) and return its name.
+        It takes the host's tags, so tag wishes treat it like the host's party."""
+        n = 1
+        while (name := tr("{host}'s Guest {n}", host=host, n=n) if host else tr("Guest {n}", n=n)) in self.names():
+            n += 1
+        tags = list(self.person(host).tags) if host else []
+        self.people.append(Person(name, tags, placeholder=True, guest_of=host))
+        return name
+
     def table(self, table_id):
         return next(t for t in self.tables if t.id == table_id)
 
@@ -164,13 +177,21 @@ class Project:
                 self.unseat(name)
 
     def rename(self, old, new):
-        self.person(old).name = new
+        person = self.person(old)
+        person.name = new
+        person.placeholder = False  # the real name is known now; seat and host stay
         if old in self.seat_of:
             self.seat_of[new] = self.seat_of.pop(old)
+        for guest in self.people:
+            if guest.guest_of == old:
+                guest.guest_of = new
 
     def remove_person(self, name):
         self.unseat(name)
         self.people = [p for p in self.people if p.name != name]
+        for guest in self.people:  # their guests stay, without a host
+            if guest.guest_of == name:
+                guest.guest_of = None
 
     # --- tables -------------------------------------------------------------------------
     def new_table(self, **kwargs):
@@ -201,7 +222,7 @@ class Project:
     # --- rules and search ----------------------------------------------------------------
     def extraction_key(self):
         """Changes whenever the text, a name or a tag changes: then the rules must be extracted again."""
-        data = json.dumps([self.text, [[p.name, sorted(p.tags)] for p in self.people]])
+        data = json.dumps([self.text, [[p.name, sorted(p.tags)] for p in self.named()]])
         return hashlib.sha1(data.encode()).hexdigest()[:16]
 
     def rules_current(self):
@@ -231,6 +252,8 @@ class Project:
                                         "Fix the name in the list or in the text, then press Submit Text again.", name=side))
         gone = {p.name for p in self.people if p.excluded}
         rules = [r for r in rules if r[0] not in gone and r[2] not in gone]  # wishes by/about excluded people
+        included = set(names)
+        rules += [(p.name, "same_table", p.guest_of, STRENGTHS["normal"]) for p in people if p.guest_of in included]
         pair_rules, _ = expand_rules(rules, people)  # focus points: not in the GUI yet
         M = build_matrix(pair_rules, names)
         room = Room(self.built_tables())
@@ -250,7 +273,7 @@ class Project:
         mm = lambda v: round(float(v), 3)  # noqa: E731
         data = {
             "v": VERSION,
-            "people": [[p.name, p.tags, int(p.locked), int(p.excluded)] for p in self.people],
+            "people": [[p.name, p.tags, int(p.locked), int(p.excluded), int(p.placeholder), p.guest_of] for p in self.people],
             "tables": [[t.id, t.number, t.name, t.shape, mm(t.x), mm(t.y), mm(t.length), mm(t.width), t.seats,
                         t.rotation, int(t.long_sides_only), mm(t.anchor[0]), mm(t.anchor[1])] for t in self.tables],
             "seats": [[index[name], tid, chair] for name, (tid, chair) in self.seat_of.items()],
@@ -272,7 +295,10 @@ class Project:
         data = json.loads(text)
         if data.get("v") != VERSION:
             raise ValueError(f"Unsupported session file version {data.get('v')}")
-        people = [Person(r[0], list(r[1]), bool(r[2]), bool(r[3]) if len(r) > 3 else False) for r in data["people"]]
+        def person(r):  # older files have fewer fields
+            r = list(r) + [0, 0, None][len(r) - 3:]
+            return Person(r[0], list(r[1]), bool(r[2]), bool(r[3]), bool(r[4]), r[5])
+        people = [person(r) for r in data["people"]]
         tables = [TableSpec(id=r[0], number=r[1], name=r[2], shape=r[3], x=r[4], y=r[5], length=r[6], width=r[7],
                             seats=r[8], rotation=r[9], long_sides_only=bool(r[10]), anchor=(r[11], r[12]))
                   for r in data["tables"]]
