@@ -15,6 +15,18 @@ ICON = 20  # drawn area inside the button
 LINE = 2.0
 
 
+def _dots(p, path, n, closed):
+    """n round dots evenly along path (a pen dash pattern looks ragged at icon size)."""
+    old_pen, old_brush = p.pen(), p.brush()
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(old_pen.color())
+    steps = n if closed else n - 1  # a closed path must not put a dot twice on its start
+    for i in range(n):
+        p.drawEllipse(path.pointAtPercent(i / steps), LINE * 0.6, LINE * 0.6)
+    p.setPen(old_pen)
+    p.setBrush(old_brush)
+
+
 def _draw(kind, p, c):
     """Draw pictogram `kind` into a ICON x ICON square, centre c."""
     r = ICON / 2 - 2
@@ -22,16 +34,17 @@ def _draw(kind, p, c):
         p.drawLine(QPointF(c.x() - r, c.y()), QPointF(c.x() + r, c.y()))
         p.drawLine(QPointF(c.x(), c.y() - r), QPointF(c.x(), c.y() + r))
     elif kind in ("add_person", "add_placeholder", "add_table"):  # the object, with a small + at the top right
-        if kind == "add_placeholder":  # dashed outline: someone whose name is not known yet
-            pen = p.pen()
-            pen.setDashPattern([1.5, 1.5])
-            p.setPen(pen)
         if kind in ("add_person", "add_placeholder"):  # head + shoulders
-            p.drawEllipse(QPointF(c.x() - r * 0.3, c.y() - r * 0.35), r * 0.35, r * 0.35)
+            head = QPainterPath()
+            head.addEllipse(QPointF(c.x() - r * 0.3, c.y() - r * 0.35), r * 0.35, r * 0.35)
             body = QPainterPath(QPointF(c.x() - r * 1.0, c.y() + r))
             body.cubicTo(QPointF(c.x() - r * 1.0, c.y() + r * 0.1), QPointF(c.x() + r * 0.4, c.y() + r * 0.1),
                          QPointF(c.x() + r * 0.4, c.y() + r))
-            p.drawPath(body)
+            for path, dots, closed in ((head, 6, True), (body, 7, False)):
+                if kind == "add_person":
+                    p.drawPath(path)
+                else:  # dotted outline: someone whose name is not known yet
+                    _dots(p, path, dots, closed)
         else:  # table seen slightly from above, like the chair in the app icon
             back, front, foot = c.y() + r * 0.05, c.y() + r * 0.45, c.y() + r
             top = [QPointF(c.x() - r * 0.55, back), QPointF(c.x() + r * 0.75, back),
@@ -40,9 +53,6 @@ def _draw(kind, p, c):
             for x in (c.x() - r * 1.0, c.x() + r * 0.45):  # front legs
                 p.drawLine(QPointF(x, front), QPointF(x, foot))
             p.drawLine(QPointF(c.x() + r * 0.75, back), QPointF(c.x() + r * 0.75, c.y() + r * 0.75))  # back leg
-        pen = p.pen()
-        pen.setStyle(Qt.PenStyle.SolidLine)
-        p.setPen(pen)
         px, py, pr = c.x() + r * 0.65, c.y() - r * 0.6, r * 0.35
         p.drawLine(QPointF(px - pr, py), QPointF(px + pr, py))
         p.drawLine(QPointF(px, py - pr), QPointF(px, py + pr))

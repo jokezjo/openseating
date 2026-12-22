@@ -8,8 +8,8 @@ a = Analysis(
     pathex=[".."],
     binaries=collect_dynamic_libs("llama_cpp"),  # llama.cpp's own .dll/.so files
     excludes=["pytest", "tkinter", "matplotlib"],
-    data:[("app.ico", ".")],
+    datas=[("icon/app.png", "icon")],
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="OpenSeating", console=False, icon="app.ico")
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="OpenSeating", console=False, icon="icon/app.ico")
 coll = COLLECT(exe, a.binaries, a.datas, name="OpenSeating")

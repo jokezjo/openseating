@@ -44,9 +44,9 @@ Rechtsklick auf einen Platz: „Vom Platz nehmen“.
 ### Format der Namensdatei
 
 ```
-Marie Curie,Professorin,Chemie
+Marie Curie,Professorin,Physik,Chemie
 Niels Bohr,Professor
-Lise Meitner,Studentin,Chemie
+Lise Meitner,Studentin,Physik
 Tom Becker
 ```
 

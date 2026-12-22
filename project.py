@@ -9,6 +9,7 @@ Session file: dense JSON (no spaces, short keys, coordinates rounded to mm):
    "seats":  [[person index, table id, chair], ...],
    "text":   the rule text,
    "ext":    null or {"key", "spans", "rules": [[A, relation, B, strength, [sentences], [notes]]], "marked", "rejected"},
+   "export": null or the settings of the export window,
    "colors": {tag: palette index}}  (a tag keeps its colour when other tags come or go)
 """
 
@@ -90,6 +91,8 @@ class Project:
     text: str = ""
     extraction: dict | None = None  # see the module docstring ("ext"), with Rule objects in "rules"
     tag_colors: dict = field(default_factory=dict)  # tag -> palette index, see colour_indices
+
+    export: dict | None = None  # settings of the export window (export.ExportOptions)
 
     def colour_indices(self):
         """{tag: palette index}. Tags keep their index; a new tag takes the lowest free one,
@@ -280,6 +283,7 @@ class Project:
             "text": self.text,
             "ext": None,
             "colors": self.colour_indices(),
+            "export": self.export,
         }
         if self.extraction:
             ext = self.extraction
@@ -302,7 +306,8 @@ class Project:
         tables = [TableSpec(id=r[0], number=r[1], name=r[2], shape=r[3], x=r[4], y=r[5], length=r[6], width=r[7],
                             seats=r[8], rotation=r[9], long_sides_only=bool(r[10]), anchor=(r[11], r[12]))
                   for r in data["tables"]]
-        project = cls(people, tables, text=data["text"], tag_colors=data.get("colors", {}))
+        project = cls(people, tables, text=data["text"], tag_colors=data.get("colors", {}),
+                      export=data.get("export"))
         project.seat_of = {people[i].name: (tid, chair) for i, tid, chair in data["seats"]}
         ext = data.get("ext")
         if ext:

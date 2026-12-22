@@ -26,6 +26,12 @@ def program_dir():
     return Path(__file__).resolve().parent
 
 
+def icon_path():
+    if getattr(sys, "frozen", False):  # installed: PyInstaller unpacks data files into _internal
+        return Path(sys._MEIPASS) / "icon" / "app.png"
+    return Path(__file__).resolve().parent / "packaging" / "icon" / "app.png"
+
+
 def config_dir():
     if sys.platform == "win32":
         return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / APP

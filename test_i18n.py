@@ -3,7 +3,8 @@ from pathlib import Path
 
 import i18n
 
-GUI_FILES = ["gui.py", "room_view.py", "dialogs.py", "people_panel.py", "settings_dialog.py", "project.py"]
+GUI_FILES = ["gui.py", "room_view.py", "dialogs.py", "people_panel.py", "settings_dialog.py", "project.py",
+             "export.py", "export_dialog.py"]
 
 
 def test_every_visible_text_has_a_german_translation():

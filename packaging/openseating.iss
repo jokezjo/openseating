@@ -35,7 +35,7 @@ OutputDir=..\dist
 OutputBaseFilename=OpenSeating-Setup-{#AppVersion}
 LicenseFile=..\LICENSE
 Compression=lzma2
-SetupIconFile=setup.ico
+SetupIconFile=icon\setup.ico
 SolidCompression=yes
 WizardStyle=modern
 ; the model needs room too: 2.7 GB parts + 2.7 GB joined file while joining

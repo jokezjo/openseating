@@ -1,22 +1,22 @@
 {
   "v": 1,
   "people": [
-    ["Prof Albert Einstein", ["professor"], 0, 0],
-    ["Isaac Newton", ["professor"], 0, 0],
-    ["Marie Curie", ["professor", "chemistry"], 0, 0],
-    ["Niels Bohr", ["professor", "physics"], 0, 0],
-    ["Max Planck", ["professor"], 0, 0],
-    ["Lise Meitner", ["student", "chemistry"], 0, 0],
-    ["Erwin Schrödinger", ["student"], 0, 0],
-    ["Werner Heisenberg", ["student"], 0, 0],
-    ["Paul Dirac", ["student", "math"], 0, 0],
-    ["Richard Phillips Feynman", ["student"], 0, 0],
-    ["Emmy Noether", ["student"], 0, 0],
-    ["Enrico Fermi", ["student"], 0, 0],
-    ["Dorothy Crowfoot Hodgkin", ["student", "chemistry"], 0, 0],
-    ["Wolfgang Pauli", ["student"], 0, 0],
-    ["Chien-Shiung Wu", ["student"], 0, 0],
-    ["Satyendra Nath Bose", ["student"], 0, 0]
+    ["Prof Albert Einstein", ["professor", "physics"], 0, 0, 0, null],
+    ["Isaac Newton", ["professor", "physics", "math"], 0, 0, 0, null],
+    ["Marie Curie", ["professor", "physics", "chemistry"], 0, 0, 0, null],
+    ["Niels Bohr", ["professor", "physics"], 0, 0, 0, null],
+    ["Max Planck", ["professor", "physics"], 0, 0, 0, null],
+    ["Lise Meitner", ["student", "physics"], 0, 0, 0, null],
+    ["Erwin Schrödinger", ["student", "physics"], 0, 0, 0, null],
+    ["Werner Heisenberg", ["student", "physics"], 0, 0, 0, null],
+    ["Paul Dirac", ["student", "physics", "math"], 0, 0, 0, null],
+    ["Richard Phillips Feynman", ["student", "physics"], 0, 0, 0, null],
+    ["Emmy Noether", ["student", "math"], 0, 0, 0, null],
+    ["Enrico Fermi", ["student", "physics"], 0, 0, 0, null],
+    ["Dorothy Crowfoot Hodgkin", ["student", "chemistry"], 0, 0, 0, null],
+    ["Wolfgang Pauli", ["student", "physics"], 0, 0, 0, null],
+    ["Chien-Shiung Wu", ["student", "physics"], 0, 0, 0, null],
+    ["Satyendra Nath Bose", ["student", "physics"], 0, 0, 0, null]
   ],
   "tables": [
     [1, 1, "Table 1", "rect", 3.088, 1.232, 1.8, 1.8, 8, 0, 0, -2.0, -2.0],
@@ -44,7 +44,7 @@
   ],
   "text": "Isaac Newton darf nicht mit Bohr an einem Tisch sitzen. Professoren und Studenten dürfen ebenfalls nicht an denselben Tischen sitzen. Hallo. Niemand darf alleine sitzen",
   "ext": {
-    "key": "cfa6a97811fea872",
+    "key": "d8f89b0e8cd9d86d",
     "spans": [
       [0, 55],
       [56, 133],
@@ -61,9 +61,9 @@
   },
   "colors": {
     "chemistry": 0,
-    "physics": 1,
-    "professor": 2,
-    "student": 3,
-    "math": 4
+    "math": 1,
+    "physics": 2,
+    "professor": 3,
+    "student": 4
   }
 }

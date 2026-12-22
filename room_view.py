@@ -19,6 +19,7 @@ PERSON_MIME = "application/x-sitzordnung-person"
 CHAIR_RADIUS = 0.1 * PX  # empty chair circle
 NUMBER_BOX = 0.2 * PX  # half size of the box the chair number is drawn in (number keeps its size)
 LOCK_SIZE = 12
+BLANK_WIDTH = 60  # writing space of an empty placeholder block
 PAD = 3  # padding inside a name block
 HANDLE = 8  # size of a resize handle in pixels
 ROTATE_GAP = 40  # distance of the rotation handle from the table
@@ -99,10 +100,11 @@ class SeatItem(QGraphicsItem):
             return
         metrics = QFontMetricsF(self.font)
         person = self.view.project.person(self.name)
-        self.lines = name_lines(self.name, person.guest_of if person.placeholder else None)
+        blank = person.placeholder and self.view.blank_placeholders  # export: room to write the name in by hand
+        self.lines = ("", "") if blank else name_lines(self.name, person.guest_of if person.placeholder else None)
         self.number = f"{self.chair + 1}."
         self.number_w = metrics.horizontalAdvance(self.number)
-        text_w = max(metrics.horizontalAdvance(line) for line in self.lines)
+        text_w = BLANK_WIDTH if blank else max(metrics.horizontalAdvance(line) for line in self.lines)
         self.line_h = metrics.height()
         lock = LOCK_SIZE + PAD if self.view.show_locks else 0
         width = PAD + self.number_w + PAD + text_w + lock + PAD
@@ -137,7 +139,9 @@ class SeatItem(QGraphicsItem):
             painter.setBrush(QColor("#ffe08a") if self.drop_hover else QColor("#d9d9d9"))
             painter.drawEllipse(QPointF(0, 0), CHAIR_RADIUS, CHAIR_RADIUS)
             painter.setPen(QColor("#555"))
-            painter.setFont(QFont("Sans", 7))
+            font = QFont("Sans")
+            font.setPixelSize(9)  # pixels, not points: points would grow with a printer's resolution
+            painter.setFont(font)
             painter.drawText(QRectF(-NUMBER_BOX, -NUMBER_BOX, 2 * NUMBER_BOX, 2 * NUMBER_BOX),
                              Qt.AlignmentFlag.AlignCenter, str(self.chair + 1))
             return
@@ -152,7 +156,7 @@ class SeatItem(QGraphicsItem):
         if self.overlapping:
             painter.setPen(edge)
         else:
-            pen = QPen(QColor("#222"), 2 if person.locked else 1)
+            pen = QPen(QColor("#222"), 2 if person.locked and self.view.show_locks else 1)
             if person.placeholder:  # name not known yet
                 pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(pen)
@@ -424,6 +428,7 @@ class RoomView(QGraphicsView):
     """Shows a Project's tables. Every edit calls commit(), which tells the main window."""
 
     zoomChanged = Signal(float)
+    blank_placeholders = False  # only used by the export, see export.PlanScene
 
     def __init__(self, project, on_change, edit_table, pick_person):
         super().__init__()

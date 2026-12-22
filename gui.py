@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, Q
                              QTabWidget, QTextBrowser, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from dialogs import PersonPicker, TableEditor, apply_table_edit
+from export_dialog import ExportDialog
 from extraction import ExtractionCancelled
 import settings as app_settings
 from i18n import set_language, tr
@@ -244,7 +245,9 @@ class MainWindow(QMainWindow):
         bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         for text, tip, key, slot in [(tr("Open"), tr("Open a seating plan"), QKeySequence.StandardKey.Open, self.open_file),
                                      (tr("Save"), tr("Save the seating plan"), QKeySequence.StandardKey.Save, self.save),
-                                     (tr("Save as…"), tr("Save in a new file"), QKeySequence.StandardKey.SaveAs, self.save_as)]:
+                                     (tr("Save as…"), tr("Save in a new file"), QKeySequence.StandardKey.SaveAs, self.save_as),
+                                     (tr("Export…"), tr("Print the seating plan or save it as PDF or picture"),
+                                      QKeySequence.StandardKey.Print, self.export)]:
             action = QAction(text, self)
             action.setShortcut(key)
             action.setToolTip(f"{tip} ({QKeySequence(key).toString(QKeySequence.SequenceFormat.NativeText)})")
@@ -470,6 +473,18 @@ class MainWindow(QMainWindow):
         self.path = path
         return self.save()
 
+    def export(self):
+        if not self.project.tables:
+            QMessageBox.information(self, tr("Export"), tr("Add at least one table first."))
+            return
+        dialog = ExportDialog(self, self.project, self.path)
+        dialog.exec()
+        options = dialog.options.to_dict()
+        if options != self.project.export:  # remembered in the plan
+            self.project.export = options
+            self.dirty = True
+            self.update_title()
+
     def autosave_now(self):
         if self.path and self.dirty and not self.worker:  # only after the first manual save
             self.save()
@@ -505,6 +520,7 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(app_settings.icon_path())))
 
     def show_error(kind, error, tb):  # an unexpected error: tell the user instead of closing the window
         traceback.print_exception(kind, error, tb)
