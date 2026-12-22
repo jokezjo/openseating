@@ -25,36 +25,35 @@
     [4, 4, "Table 4", "rect", 9.566, 0.751, 8.19, 1.2, 10, 0, 1, -2.0, -2.0]
   ],
   "seats": [
-    [0, 2, 0],
-    [1, 2, 4],
-    [2, 2, 3],
-    [3, 2, 1],
-    [4, 2, 5],
-    [5, 4, 3],
-    [6, 4, 0],
-    [7, 4, 8],
-    [8, 4, 9],
-    [9, 4, 5],
-    [10, 1, 5],
-    [11, 4, 7],
-    [12, 4, 2],
-    [13, 4, 4],
-    [14, 4, 1],
-    [15, 4, 6]
+    [0, 3, 1],
+    [1, 4, 7],
+    [2, 4, 8],
+    [3, 3, 0],
+    [4, 4, 6],
+    [5, 1, 3],
+    [6, 2, 3],
+    [7, 2, 0],
+    [8, 1, 4],
+    [9, 2, 5],
+    [10, 2, 4],
+    [11, 1, 6],
+    [12, 1, 7],
+    [13, 1, 5],
+    [14, 1, 2],
+    [15, 2, 1]
   ],
-  "text": "Isaac Newton darf nicht mit Bohr an einem Tisch sitzen. Professoren und Studenten dürfen ebenfalls nicht an denselben Tischen sitzen. Hallo. Niemand darf alleine sitzen",
+  "text": "Isaac Newton darf nicht mit Bohr an einem Tisch sitzen. Professoren und Studenten dürfen ebenfalls nicht an denselben Tischen sitzen. Niemand darf alleine sitzen.",
   "ext": {
-    "key": "d8f89b0e8cd9d86d",
+    "key": "4c79f92dc1e232d7",
     "spans": [
       [0, 55],
       [56, 133],
-      [134, 140],
-      [141, 168]
+      [134, 162]
     ],
     "rules": [
-      ["Isaac Newton", "not_next_to", "Niels Bohr", 5, [0], []],
-      ["tag:professor", "different_table", "tag:student", 5, [1], ["'Professoren' read as 'professor' (possible misspelling)", "'Studenten' read as 'student' (possible misspelling)"]],
-      ["everyone", "not_alone", null, 5, [3], []]
+      ["Isaac Newton", "different_table", "Niels Bohr", 3, [0], []],
+      ["tag:professor", "different_table", "tag:student", 3, [1], []],
+      ["everyone", "not_alone", null, 3, [2], []]
     ],
     "marked": [],
     "rejected": []
@@ -65,5 +64,6 @@
     "physics": 2,
     "professor": 3,
     "student": 4
-  }
+  },
+  "export": null
 }

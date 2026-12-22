@@ -1,4 +1,4 @@
-"""Checks for the first slice. Run with: python -m pytest test_slice.py"""
+"""Rules, room geometry, scoring and search."""
 
 import numpy as np
 import pytest
@@ -9,6 +9,13 @@ from relations import NOT_ALONE
 from seating import SearchCancelled, find_seating, improve, needs_delta, pair_values, pair_weights, seat_factors, total_score
 
 NAMES = ["Anna", "Max"]
+GUESTS = ["Einstein", "Newton", "Planck", "Lovelace", "Bohr", "Curie", "Rosen", "Turing", "Henry", "Faraday", "Celsius",
+          "Brown", "Oppenheimer", "Edison", "Darwin", "Mendel", "Bernoulli", "Kopernikus", "Galilei"]
+GUEST_RULES = [
+    ("Einstein", "next_to", "Bohr", 4), ("Bohr", "next_to", "Einstein", 4), ("Curie", "next_to", "Lovelace", 5),
+    ("Lovelace", "not_next_to", "Curie", 2), ("Newton", "same_table", "Planck", 4), ("Newton", "not_next_to", "Planck", 3),
+    ("Turing", "next_to", "Henry", 3), ("Turing", "not_next_to", "Henry", 1), ("Edison", "different_table", "Faraday", 5),
+    ("Darwin", "same_table", "Mendel", 2), ("Planck", "sit_alone", None, 3)]
 
 
 def score_for(rules, seat_anna, seat_max, room=None):
@@ -186,9 +193,8 @@ def test_sit_alone_rule_takes_no_partner(tmp_path):
 
 
 def test_pair_scores_add_up_to_the_full_score():
-    rules = load_rules("rules.csv", load_names("nodes.csv"))
-    names = load_names("nodes.csv")
-    M = build_matrix(rules, names)
+    names = GUESTS
+    M = build_matrix(GUEST_RULES, names)
     room = make_test_room()
     seat_of = np.random.default_rng(0).permutation(room.n_seats)[: len(names)]
     P, alone = pair_weights(M)
@@ -198,8 +204,8 @@ def test_pair_scores_add_up_to_the_full_score():
 
 
 def test_improve_never_lowers_the_score():
-    names = load_names("nodes.csv")
-    M = build_matrix(load_rules("rules.csv", names), names)
+    names = GUESTS
+    M = build_matrix(GUEST_RULES, names)
     room = make_test_room()
     start = np.random.default_rng(1).permutation(room.n_seats)[: len(names)]
     seat_of, value = improve(M, room, start)
@@ -208,8 +214,8 @@ def test_improve_never_lowers_the_score():
 
 
 def test_search_reports_progress_and_can_be_cancelled():
-    names = load_names("nodes.csv")
-    M = build_matrix(load_rules("rules.csv", names), names)
+    names = GUESTS
+    M = build_matrix(GUEST_RULES, names)
     room = make_test_room()
     seen = []
     find_seating(M, room, seed=0, progress=seen.append)
@@ -262,3 +268,12 @@ def test_search_gives_the_lonely_person_a_neighbour():
     seat_of, value = improve(M, room, start)
     assert value == pytest.approx(total_score(M, room, seat_of)) and value > total_score(M, room, start)
     assert value == pytest.approx(4 * 3)  # everyone has a neighbour
+
+
+def test_many_distant_people_do_not_replace_a_neighbour():
+    names = ["Anna", *(f"P{i}" for i in range(11))]
+    M = build_matrix([("Anna", "not_alone", None, 3)], names)
+    room = make_test_room()
+    lonely = np.array([0, *range(7, 18)])  # Anna alone at her table, the others full at the next ones
+    assert total_score(M, room, lonely) < 3
+    assert total_score(M, room, np.array([18, *range(7, 18)])) == pytest.approx(3)

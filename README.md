@@ -10,12 +10,20 @@ Ein Sprachmodell läuft **lokal auf deinem PC** und macht aus dem Text Regeln.
 Danach sucht das Programm eine Sitzordnung, die möglichst viele Wünsche erfüllt.
 Keine Daten verlassen deinen Computer.
 
+![OpenSeating](docs/screenshot.png)
+
 ## ⬇ Download
 
 **[Neueste Version herunterladen](https://github.com/jokezjo/OpenSeating/releases/latest)**
 
-Lade `OpenSeating-Setup.exe` herunter und starte die Datei. Es werden keine Administratorrechte gebraucht.
+Lade unter „Assets“ die Datei `OpenSeating-Setup-….exe` herunter und starte sie. Es werden keine Administratorrechte gebraucht.
 Während der Installation wird das Sprachmodell (etwa 2,7 GB) geladen, du brauchst also einmal Internet.
+
+Windows zeigt beim Start vielleicht „Der Computer wurde durch Windows geschützt“, weil das Programm nicht
+kostenpflichtig signiert ist. Klicke dann auf **Weitere Informationen** → **Trotzdem ausführen**.
+
+Du brauchst: Windows 10 oder 11 (64 Bit), 8 GB Arbeitsspeicher, etwa 6 GB freien Speicherplatz während der
+Installation und einen Prozessor ab etwa 2013 (mit AVX2).
 
 Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
 
@@ -23,11 +31,12 @@ Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
 
 1. **Namen importieren** (oben rechts): eine `.csv`- oder `.txt`-Datei mit einer Person pro Zeile, siehe unten.
 2. **Tags vergeben**, zum Beispiel „Studentin“ und „Professor“, direkt in der Liste.
-3. **Tische hinzufügen** mit **+** unten links:
+3. **Tische hinzufügen** mit dem Tisch-Symbol unten links:
    - Klick auf einen Tisch: verschieben, drehen und Größe ändern.
    - Doppelklick: Form, Plätze und Namen bearbeiten.
 4. **Personen vorab setzen** (optional): Ziehe sie aus der Liste auf einen Platz.
    Mit dem Schloss am Namen bleiben sie dort fest.
+   Für Gäste ohne bekannten Namen gibt es Platzhalter (Rechtsklick auf eine Person → „Gast von … hinzufügen“).
 5. **Wünsche aufschreiben** (unten rechts) und **Text absenden**.
 
 Beispiel für Wünsche:
@@ -39,6 +48,7 @@ Beispiel für Wünsche:
 Eine fertige Beispieldatei liegt in [`examples/`](examples/): `names.txt` zum Importieren und `demo.json` zum Öffnen.
 
 Danach kannst du Personen mit der Maus auf andere Plätze ziehen und so tauschen.
+Mit **Exportieren…** (oben links) druckst du den Sitzplan mit Namensliste oder speicherst ihn als PDF oder PNG.
 Rechtsklick auf einen Platz: „Vom Platz nehmen“.
 
 ### Format der Namensdatei
@@ -80,20 +90,28 @@ No data leaves your computer.
 
 **[Download the latest version](https://github.com/jokezjo/OpenSeating/releases/latest)**
 
-Download `OpenSeating-Setup.exe` and run it. No administrator rights are needed.
+Under "Assets", download `OpenSeating-Setup-….exe` and run it. No administrator rights are needed.
 The installer downloads the language model (about 2.7 GB), so you need internet once.
+
+Windows may show "Windows protected your PC" because the program has no paid signature.
+Click **More info** → **Run anyway**.
+
+You need: Windows 10 or 11 (64 bit), 8 GB of memory, about 6 GB of free disk space during the installation,
+and a processor from about 2013 or later (with AVX2).
 
 Windows comes first, Linux follows soon and macOS later.
 
 ## Getting started
 
-1. **Import names** (top right): a `.csv` or `.txt` file with one person per line, see the format above.
+1. **Import names** (top right): a `.csv` or `.txt` file with one person per line, optionally followed by tags:
+   `Marie Curie,professor,physics`.
 2. **Add tags** such as "student" or "teacher", directly in the list.
-3. **Add tables** with **+** at the bottom left:
+3. **Add tables** with the table symbol at the bottom left:
    - Click a table to move, rotate or resize it.
    - Double click it to edit the shape, seats and name.
 4. **Pre-seat people** (optional): drag them from the list onto a seat.
    The lock next to the name keeps them in place.
+   For guests whose name is not known yet, add placeholders (right click a person → "Add a guest of …").
 5. **Write the wishes** (bottom right) and press **Submit Text**.
 
 Example wishes:
@@ -105,6 +123,7 @@ Example wishes:
 Ready-made examples are in [`examples/`](examples/): `names.txt` to import and `demo.json` to open.
 
 Afterwards you can drag people onto other seats to swap them.
+**Export…** (top left) prints the seating plan with a name list, or saves it as PDF or PNG.
 Right click a seat to remove someone from it.
 
 The interface language (German or English) can be changed in the settings (⚙ top right).

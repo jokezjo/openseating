@@ -1,6 +1,16 @@
+# Python and build output
 __pycache__/
+.pytest_cache/
 .venv/
-bench/
-.vibe-wise/
 dist/
 build/
+
+# language models and benchmark output
+*.gguf
+*.gguf.part*
+bench/results*/
+bench/*.log
+
+# personal notes
+.vibe-wise/
+.claude/

@@ -1,14 +1,13 @@
 # Extraction benchmark
 
+For developers: this is how the language model was chosen. The program uses Qwen3.5-4B, which was added after
+the four models below; [its GGUF file](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) runs with the same command.
+
 Tests the text → rules extraction (local LLM + checks in code) with 4 models on
 12 test cases in 6 languages (en, de, fr, es, pt, zh). The cases are in `cases.json`.
 Each case tests one thing (negation, strength, pronouns, misspelled names, ...).
 
-## 1. Copy the project to the benchmark PC
-
-Copy the whole project folder **without** `.venv` and `bench/models` (e.g. as a zip).
-
-## 2. Install
+## 1. Install
 
 Needs Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
@@ -21,7 +20,7 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installatio
   uv pip install numpy rapidfuzz llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
   ```
 
-## 3. Download the models (~8 GB in total, no login needed)
+## 2. Download the models (~8 GB in total, no login needed)
 
 Put them into `bench/models/`. Either click the links in a browser, or run in the project folder:
 
@@ -39,7 +38,7 @@ uvx --from huggingface_hub hf download bartowski/Llama-3.2-3B-Instruct-GGUF Llam
 | Gemma 3 4B it | https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf | Gemma terms |
 | Llama 3.2 3B Instruct | https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf | Llama 3.2 licence |
 
-## 4. Run
+## 3. Run
 
 Close other heavy programs (RAM and time are measured). Runs on the CPU only, like on a
 typical user's laptop. Expect roughly 10–40 minutes per model.
@@ -53,10 +52,9 @@ list the files, `*` is not expanded there.)
 
 Quick test first with one model and two languages: add `--langs en de`.
 
-## 5. Bring back
+## Results
 
-Copy back the folder `bench/results/` (one JSON per model with every answer, plus `summary.md`)
-and write down the PC's CPU and RAM.
+`bench/results/` gets one JSON per model with every answer, plus `summary.md`. These files are not in git.
 
 ## What the columns mean
 

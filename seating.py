@@ -9,8 +9,8 @@ Score of one wish (strength s, distance d between the two seats):
 - different_table: +s if at different tables, else -k * s
 - sit_alone:       s * (1 - crowding), crowding = sum over other seated people of
                    e^(-(d-1)/tau) (1 per neighbour, fading with distance)
-- not_alone:       s * min(crowding, 1): the first neighbour counts fully, more add nothing,
-                   so someone alone gains more from a neighbour than anyone from a second one.
+- not_alone:       s * crowding by the nearest person only: 1 with a neighbour, more neighbours add
+                   nothing, and many people far away do not make up for a missing neighbour.
                    Not a sum over pairs: improve() rescores it separately (needs_delta).
 - alternating:     +s if the two sit directly next to each other, else 0 (tag rules only;
                    each person gains most with members of the other tag on both sides)
@@ -57,7 +57,7 @@ def wish_scores(M, room, seat_of, placed=None):
     crowd = room.crowd[rows, cols] if placed is None else room.crowd[rows, cols] * placed[None, :]
     scores[:, :, SIT_ALONE] = np.diag(np.diag(M[:, :, SIT_ALONE]) * (1 - crowd.sum(axis=1)))
     scores[:, :, ALTERNATING] = M[:, :, ALTERNATING] * room.adjacent[rows, cols]
-    scores[:, :, NOT_ALONE] = np.diag(np.diag(M[:, :, NOT_ALONE]) * np.minimum(crowd.sum(axis=1), 1))
+    scores[:, :, NOT_ALONE] = np.diag(np.diag(M[:, :, NOT_ALONE]) * crowd.max(axis=1, initial=0))
     return scores * WEIGHTS
 
 
@@ -116,29 +116,23 @@ def pair_values(P, F, person, seats, others, other_seats):
 
 
 def needs_delta(needs, crowd, seat_of, a, b_at):
-    """Change of the not_alone scores (sum of s * min(crowding, 1)) if person a moves to each seat t.
+    """Change of the not_alone scores (sum of s * crowding by the nearest person) if person a moves to each seat t.
     needs: weighted not_alone strength per person; b_at[t]: who sits at t now (-1 if empty), who
-    then moves to a's seat. A swap leaves everyone else's crowding as it is; a move to an empty
-    seat changes the crowding of everyone near the old and the new seat."""
+    then moves to a's seat. A swap leaves everyone else's nearest person as close as before; a move
+    to an empty seat can change it for everyone."""
     source = seat_of[a]
-    seats = np.arange(len(b_at))
-    c = crowd[seat_of][:, seat_of].sum(axis=1)  # crowding of each person now
-    row = crowd[:, seat_of].sum(axis=1)  # crowding at each seat from everyone now
-    f = lambda x: np.minimum(x, 1)
-    delta = np.zeros(len(b_at))
-    # a after the move: everyone stays except a; on a swap, b moves from t to a's old seat
-    a_new = np.where(b_at >= 0, row, row - crowd[:, source])  # crowd[t, t] = 0
-    delta += needs[a] * (f(a_new) - f(c[a]))
+    near = crowd[:, seat_of].max(axis=1)  # at each seat: closeness of the nearest person (crowd[t, t] = 0)
+    rest = np.delete(np.arange(len(seat_of)), a)
+    near_rest = crowd[:, seat_of[rest]].max(axis=1, initial=0)  # the same without a
     taken = b_at >= 0
+    delta = needs[a] * (np.where(taken, near, near_rest) - near[source])
     b = b_at[taken]
-    delta[taken] += needs[b] * (f(row[source]) - f(c[b]))
-    # move to an empty seat t: every other person p loses crowd[p, source] and gains crowd[p, t]
-    empty = ~taken
-    others = np.flatnonzero((needs > 0) & (np.arange(len(seat_of)) != a))
-    if len(others) and empty.any():
-        near = crowd[seat_of[others]]  # (others, seats)
-        new = c[others, None] - near[:, [source]] + near[:, empty]
-        delta[empty] += (needs[others, None] * (f(new) - f(c[others, None]))).sum(axis=0)
+    delta[taken] += needs[b] * (near[source] - near[seat_of[b]])
+    others = rest[needs[rest] > 0]
+    if len(others) and not taken.all():
+        seats = seat_of[others]
+        after = np.maximum(near_rest[seats][:, None], crowd[seats][:, ~taken])
+        delta[~taken] += (needs[others, None] * (after - near[seats][:, None])).sum(axis=0)
     delta[source] = 0
     return delta
 
