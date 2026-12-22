@@ -14,6 +14,7 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+build = ["pyinstaller>=6.10"]  # only for making the release, see packaging/
 
 [tool.uv]
 package = false

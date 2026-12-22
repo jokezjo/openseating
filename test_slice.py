@@ -5,7 +5,8 @@ import pytest
 
 from relations import build_matrix, find_contradictions, load_names, load_rules
 from room import SEAT_WIDTH, Room, Table, make_test_room, rotate
-from seating import SearchCancelled, find_seating, improve, pair_values, pair_weights, seat_factors, total_score
+from relations import NOT_ALONE
+from seating import SearchCancelled, find_seating, improve, needs_delta, pair_values, pair_weights, seat_factors, total_score
 
 NAMES = ["Anna", "Max"]
 
@@ -222,16 +223,42 @@ def test_search_reports_progress_and_can_be_cancelled():
         find_seating(M, room, seed=0, cancel=cancel_after_ten)
 
 
-def test_not_alone_prefers_neighbours():
+
+def test_not_alone_counts_only_the_first_neighbour():
     names = ["Anna", "Max", "Eva"]
     M = build_matrix([("Anna", "not_alone", None, 3)], names)
     room = make_test_room()
-    crowded = total_score(M, room, np.array([1, 0, 2]))
-    edge = total_score(M, room, np.array([0, 1, 2]))
-    alone = total_score(M, room, np.array([10, 0, 2]))
-    assert alone < edge < crowded
-    rules = [("Anna", "not_alone", None, 3), ("Max", "next_to", "Eva", 3)]
-    P, alone_const = pair_weights(build_matrix(rules, names))
-    everyone, seat_of = np.arange(3), np.array([10, 0, 1])
-    pairs = sum(pair_values(P, seat_factors(room), a, [seat_of[a]], everyone[everyone > a], seat_of[everyone > a]).sum() for a in everyone)
-    assert pairs + alone_const.sum() == pytest.approx(total_score(build_matrix(rules, names), room, seat_of))
+    crowded = total_score(M, room, np.array([1, 0, 2]))  # Anna between Max and Eva
+    edge = total_score(M, room, np.array([0, 1, 2]))  # one neighbour
+    alone = total_score(M, room, np.array([10, 0, 2]))  # other table
+    assert alone < edge == pytest.approx(crowded)
+
+
+def test_needs_delta_matches_the_full_score():
+    names = ["Anna", "Max", "Eva", "Tom", "Lisa"]
+    rules = [("Anna", "not_alone", None, 3), ("Tom", "not_alone", None, 2), ("Eva", "not_alone", None, 4)]
+    M = build_matrix(rules, names)
+    room = make_test_room()
+    seat_of = np.array([0, 4, 10, 11, 7])
+    needs = np.diag(M[:, :, NOT_ALONE])
+    person_at = np.full(room.n_seats, -1)
+    person_at[seat_of] = np.arange(len(names))
+    before = total_score(M, room, seat_of)
+    for a in range(len(names)):
+        delta = needs_delta(needs, room.crowd, seat_of, a, person_at)
+        for t in range(room.n_seats):
+            moved = seat_of.copy()
+            moved[a] = t
+            if person_at[t] >= 0:
+                moved[person_at[t]] = seat_of[a]
+            assert delta[t] == pytest.approx(total_score(M, room, moved) - before)
+
+
+def test_search_gives_the_lonely_person_a_neighbour():
+    names = ["Anna", "Max", "Eva", "Tom"]
+    M = build_matrix([(n, "not_alone", None, 3) for n in names], names)
+    room = make_test_room()
+    start = np.array([0, 1, 2, 10])  # Tom alone at the other table
+    seat_of, value = improve(M, room, start)
+    assert value == pytest.approx(total_score(M, room, seat_of)) and value > total_score(M, room, start)
+    assert value == pytest.approx(4 * 3)  # everyone has a neighbour

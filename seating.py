@@ -9,7 +9,9 @@ Score of one wish (strength s, distance d between the two seats):
 - different_table: +s if at different tables, else -k * s
 - sit_alone:       s * (1 - crowding), crowding = sum over other seated people of
                    e^(-(d-1)/tau) (1 per neighbour, fading with distance)
-- not_alone:       the same with -s, so every neighbour counts in favour
+- not_alone:       s * min(crowding, 1): the first neighbour counts fully, more add nothing,
+                   so someone alone gains more from a neighbour than anyone from a second one.
+                   Not a sum over pairs: improve() rescores it separately (needs_delta).
 - alternating:     +s if the two sit directly next to each other, else 0 (tag rules only;
                    each person gains most with members of the other tag on both sides)
 - close_to / far_from a focus point: per person and seat, s * e^(-d/tau) or s * (1 - e^(-d/tau)),
@@ -21,7 +23,7 @@ count against each other: the stronger one wins.
 
 import numpy as np
 
-from relations import ALTERNATING, DIFFERENT_TABLE, NEXT_TO, NOT_NEXT_TO, PAIR_RELATIONS, SAME_TABLE, SIT_ALONE
+from relations import ALTERNATING, DIFFERENT_TABLE, NEXT_TO, NOT_ALONE, NOT_NEXT_TO, PAIR_RELATIONS, SAME_TABLE, SIT_ALONE
 
 EPSILON = 1e-9  # a move must improve the score by more than this to count
 
@@ -37,7 +39,7 @@ def _never():
 def _ignore(fraction):
     pass
 # Weight per relation type (later: settings). Negative wishes count a little more.
-RELATION_WEIGHTS = {"next_to": 1.0, "not_next_to": 1.1, "same_table": 1.0, "different_table": 1.1, "sit_alone": 1.0, "alternating": 1.0}
+RELATION_WEIGHTS = {"next_to": 1.0, "not_next_to": 1.1, "same_table": 1.0, "different_table": 1.1, "sit_alone": 1.0, "alternating": 1.0, "not_alone": 1.0}
 WEIGHTS = np.array([RELATION_WEIGHTS[r] for r in PAIR_RELATIONS])  # in the order of M's last axis
 
 
@@ -55,6 +57,7 @@ def wish_scores(M, room, seat_of, placed=None):
     crowd = room.crowd[rows, cols] if placed is None else room.crowd[rows, cols] * placed[None, :]
     scores[:, :, SIT_ALONE] = np.diag(np.diag(M[:, :, SIT_ALONE]) * (1 - crowd.sum(axis=1)))
     scores[:, :, ALTERNATING] = M[:, :, ALTERNATING] * room.adjacent[rows, cols]
+    scores[:, :, NOT_ALONE] = np.diag(np.diag(M[:, :, NOT_ALONE]) * np.minimum(crowd.sum(axis=1), 1))
     return scores * WEIGHTS
 
 
@@ -85,6 +88,7 @@ def pair_weights(M):
     alone = W[everyone, everyone, SIT_ALONE]
     P = W + W.transpose(1, 0, 2)
     P[:, :, SIT_ALONE] = alone[:, None] + alone[None, :]
+    P[:, :, NOT_ALONE] = 0  # not a pair score, see needs_delta
     P[everyone, everyone] = 0
     return P, alone
 
@@ -92,7 +96,8 @@ def pair_weights(M):
 def seat_factors(room):
     """(5, S, S): what one unit of each pair weight is worth for two people in seats s and t."""
     same, k = room.same_table, room.k
-    return np.stack([room.g, room.h, np.where(same, 1, -k), np.where(same, -k, 1), -room.crowd, room.adjacent])
+    return np.stack([room.g, room.h, np.where(same, 1, -k), np.where(same, -k, 1), -room.crowd, room.adjacent,
+                     np.zeros_like(room.crowd)])
 
 
 def focus_table(W, room, points):
@@ -108,6 +113,34 @@ def pair_values(P, F, person, seats, others, other_seats):
     """
     s, t = np.asarray(seats)[:, None], np.asarray(other_seats)[None, :]
     return np.einsum("cr,rsc->sc", P[person, others], F[:, s, t])
+
+
+def needs_delta(needs, crowd, seat_of, a, b_at):
+    """Change of the not_alone scores (sum of s * min(crowding, 1)) if person a moves to each seat t.
+    needs: weighted not_alone strength per person; b_at[t]: who sits at t now (-1 if empty), who
+    then moves to a's seat. A swap leaves everyone else's crowding as it is; a move to an empty
+    seat changes the crowding of everyone near the old and the new seat."""
+    source = seat_of[a]
+    seats = np.arange(len(b_at))
+    c = crowd[seat_of][:, seat_of].sum(axis=1)  # crowding of each person now
+    row = crowd[:, seat_of].sum(axis=1)  # crowding at each seat from everyone now
+    f = lambda x: np.minimum(x, 1)
+    delta = np.zeros(len(b_at))
+    # a after the move: everyone stays except a; on a swap, b moves from t to a's old seat
+    a_new = np.where(b_at >= 0, row, row - crowd[:, source])  # crowd[t, t] = 0
+    delta += needs[a] * (f(a_new) - f(c[a]))
+    taken = b_at >= 0
+    b = b_at[taken]
+    delta[taken] += needs[b] * (f(row[source]) - f(c[b]))
+    # move to an empty seat t: every other person p loses crowd[p, source] and gains crowd[p, t]
+    empty = ~taken
+    others = np.flatnonzero((needs > 0) & (np.arange(len(seat_of)) != a))
+    if len(others) and empty.any():
+        near = crowd[seat_of[others]]  # (others, seats)
+        new = c[others, None] - near[:, [source]] + near[:, empty]
+        delta[empty] += (needs[others, None] * (f(new) - f(c[others, None]))).sum(axis=0)
+    delta[source] = 0
+    return delta
 
 
 def greedy_start(M, room, rng, U=None, fixed=None):
@@ -162,6 +195,7 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U
     person_at[seat_of] = np.arange(n)
     locked = np.zeros(n, dtype=bool)
     locked[list(fixed or {})] = True
+    needs = np.diag(M[:, :, NOT_ALONE]) * RELATION_WEIGHTS["not_alone"]
     Q = np.einsum("acr,rac->ac", P, F[:, seat_of][:, :, seat_of])
 
     def pair_at(a, bs, sa, sb):
@@ -190,6 +224,8 @@ def improve(M, room, seat_of, max_passes=100, cancel=_never, progress=_ignore, U
             delta[taken] += (b_at_source - current[b] + Q[a, b]
                              - pair_at(a, b, taken, taken) - pair_at(a, b, source, source)
                              + pair_at(a, b, taken, source))
+            if needs.any():
+                delta += needs_delta(needs, room.crowd, seat_of, a, person_at)
             if U is not None:  # focus scores depend only on a person's own seat
                 delta += U[a] - U[a, source]
                 delta[taken] += U[b, source] - U[b, taken]
