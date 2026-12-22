@@ -9,7 +9,7 @@
     ["Lise Meitner", ["student", "chemistry"], 0, 0],
     ["Erwin Schrödinger", ["student"], 0, 0],
     ["Werner Heisenberg", ["student"], 0, 0],
-    ["Paul Dirac", ["student"], 0, 0],
+    ["Paul Dirac", ["student", "math"], 0, 0],
     ["Richard Phillips Feynman", ["student"], 0, 0],
     ["Emmy Noether", ["student"], 0, 0],
     ["Enrico Fermi", ["student"], 0, 0],
@@ -25,26 +25,26 @@
     [4, 4, "Table 4", "rect", 9.566, 0.751, 8.19, 1.2, 10, 0, 1, -2.0, -2.0]
   ],
   "seats": [
-    [0, 4, 2],
-    [1, 4, 7],
-    [2, 4, 9],
-    [3, 3, 1],
-    [4, 4, 0],
-    [5, 2, 3],
-    [6, 1, 7],
-    [7, 1, 0],
-    [8, 2, 2],
-    [9, 1, 1],
+    [0, 2, 0],
+    [1, 2, 4],
+    [2, 2, 3],
+    [3, 2, 1],
+    [4, 2, 5],
+    [5, 4, 3],
+    [6, 4, 0],
+    [7, 4, 8],
+    [8, 4, 9],
+    [9, 4, 5],
     [10, 1, 5],
-    [11, 2, 0],
-    [12, 1, 2],
-    [13, 2, 1],
-    [14, 2, 5],
-    [15, 1, 6]
+    [11, 4, 7],
+    [12, 4, 2],
+    [13, 4, 4],
+    [14, 4, 1],
+    [15, 4, 6]
   ],
   "text": "Isaac Newton darf nicht mit Bohr an einem Tisch sitzen. Professoren und Studenten dürfen ebenfalls nicht an denselben Tischen sitzen. Hallo. Niemand darf alleine sitzen",
   "ext": {
-    "key": "144222d9b674007d",
+    "key": "cfa6a97811fea872",
     "spans": [
       [0, 55],
       [56, 133],
@@ -53,9 +53,17 @@
     ],
     "rules": [
       ["Isaac Newton", "not_next_to", "Niels Bohr", 5, [0], []],
-      ["tag:professor", "different_table", "tag:student", 5, [1], ["'Professoren' read as 'professor' (possible misspelling)", "'Studenten' read as 'student' (possible misspelling)"]]
+      ["tag:professor", "different_table", "tag:student", 5, [1], ["'Professoren' read as 'professor' (possible misspelling)", "'Studenten' read as 'student' (possible misspelling)"]],
+      ["everyone", "not_alone", null, 5, [3], []]
     ],
-    "marked": [3],
+    "marked": [],
     "rejected": []
+  },
+  "colors": {
+    "chemistry": 0,
+    "physics": 1,
+    "professor": 2,
+    "student": 3,
+    "math": 4
   }
 }
