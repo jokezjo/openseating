@@ -1,7 +1,7 @@
 """People list (top right): import, search by name or tag, edit names and tags, drag onto seats."""
 
 from PySide6.QtCore import QMimeData, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QCursor, QDrag
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                              QLineEdit, QMenu, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QToolButton,
                              QVBoxLayout, QWidget)
@@ -27,6 +27,18 @@ class PeopleTable(QTableWidget):
 
     def mimeTypes(self):
         return [PERSON_MIME]
+
+    def startDrag(self, actions):
+        """Drag picture = only the name cell, not the whole row."""
+        item = self.item(self.currentRow(), NAME)
+        if item is None:
+            return
+        rect = self.visualItemRect(item)
+        drag = QDrag(self)
+        drag.setMimeData(self.mimeData([item]))
+        drag.setPixmap(self.viewport().grab(rect))
+        drag.setHotSpot(self.viewport().mapFromGlobal(QCursor.pos()) - rect.topLeft())
+        drag.exec(Qt.DropAction.MoveAction)
 
 
 class PeoplePanel(QWidget):

@@ -8,7 +8,8 @@ Session file: dense JSON (no spaces, short keys, coordinates rounded to mm):
    "tables": [[id, number, name, shape, x, y, length, width, seats, rotation, long_sides_only, anchor_x, anchor_y], ...],
    "seats":  [[person index, table id, chair], ...],
    "text":   the rule text,
-   "ext":    null or {"key", "spans", "rules": [[A, relation, B, strength, [sentences], [notes]]], "marked", "rejected"}}
+   "ext":    null or {"key", "spans", "rules": [[A, relation, B, strength, [sentences], [notes]]], "marked", "rejected"},
+   "colors": {tag: palette index}}  (a tag keeps its colour when other tags come or go)
 """
 
 import hashlib
@@ -18,6 +19,7 @@ from dataclasses import dataclass, field, replace
 
 from extraction import Rule, kind
 from i18n import tr
+from people import all_tags
 from people import Person, expand_rules
 from relations import build_matrix
 from room import Room, Table, find_overlaps
@@ -88,6 +90,19 @@ class Project:
     seat_of: dict = field(default_factory=dict)  # person name -> (table id, chair)
     text: str = ""
     extraction: dict | None = None  # see the module docstring ("ext"), with Rule objects in "rules"
+    tag_colors: dict = field(default_factory=dict)  # tag -> palette index, see colour_indices
+
+    def colour_indices(self):
+        """{tag: palette index}. Tags keep their index; a new tag takes the lowest free one,
+        and the index of a tag nobody has any more becomes free again."""
+        tags = all_tags(self.people)
+        self.tag_colors = {t: i for t, i in self.tag_colors.items() if t in tags}
+        used = set(self.tag_colors.values())
+        free = (i for i in range(len(tags) + len(used)) if i not in used)
+        for tag in tags:
+            if tag not in self.tag_colors:
+                self.tag_colors[tag] = next(free)
+        return dict(self.tag_colors)
 
     # --- people and seats -------------------------------------------------------------
     def person(self, name):
@@ -241,6 +256,7 @@ class Project:
             "seats": [[index[name], tid, chair] for name, (tid, chair) in self.seat_of.items()],
             "text": self.text,
             "ext": None,
+            "colors": self.colour_indices(),
         }
         if self.extraction:
             ext = self.extraction
@@ -260,7 +276,7 @@ class Project:
         tables = [TableSpec(id=r[0], number=r[1], name=r[2], shape=r[3], x=r[4], y=r[5], length=r[6], width=r[7],
                             seats=r[8], rotation=r[9], long_sides_only=bool(r[10]), anchor=(r[11], r[12]))
                   for r in data["tables"]]
-        project = cls(people, tables, text=data["text"])
+        project = cls(people, tables, text=data["text"], tag_colors=data.get("colors", {}))
         project.seat_of = {people[i].name: (tid, chair) for i, tid, chair in data["seats"]}
         ext = data.get("ext")
         if ext:

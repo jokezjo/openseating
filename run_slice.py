@@ -45,7 +45,8 @@ def main(names_path="nodes.csv", rules_path="rules.csv"):
     scores = wish_scores(M, room, seat_of)
     for a, b, r in zip(*np.nonzero(M)):
         if a == b:  # sit_alone
-            print(f"  {names[a]}: {PAIR_RELATIONS[r]} {M[a, b, r]:g}  score={scores[a, b, r]:+.2f}")
+            relation = PAIR_RELATIONS[r] if M[a, b, r] > 0 else "not_alone"
+            print(f"  {names[a]}: {relation} {abs(M[a, b, r]):g}  score={scores[a, b, r]:+.2f}")
             continue
         d = room.distance[seat_of[a], seat_of[b]]
         print(f"  {names[a]} -> {names[b]}: {PAIR_RELATIONS[r]} {M[a, b, r]:g}  d={d:.2f}  score={scores[a, b, r]:+.2f}")

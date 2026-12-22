@@ -168,3 +168,9 @@ Run: `.venv/bin/python gui.py [session.json]`. Example: `examples/demo.json`, na
 ### Second pass for skipped sentences
 
 Small models sometimes label a sentence as a "wish" but write no rule for it. With the rules array before the statuses, the model tends to forget sentences while writing rules. If that happens, the same prompt is sent again with the note "your first answer had no rules for sentence(s) X, Y; answer only for these". The first answer and the second pass's rules for exactly those sentences are merged. The second pass only runs when a sentence was skipped, so most texts don't pay for it. A sentence still without a rule after that stays coloured.
+
+## Tag colours
+A tag keeps its colour: the project stores {tag: palette index} ("colors" in the session file). A new tag takes the lowest free index; a tag nobody has any more frees its index. Before, colours were assigned by alphabetical position, so a new tag shifted all later ones.
+
+## not_alone
+"X should not sit alone" / "Nobody should sit alone" (everyone). Stored as the negative of sit_alone in the same matrix slot, so the pair-based search needs no change. It rewards every neighbour, a stand-in for "at least one neighbour": an exact "at least one" cannot be split into pairs and would make the search slower.
