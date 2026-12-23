@@ -196,6 +196,10 @@ class Project:
             if guest.guest_of == name:
                 guest.guest_of = None
 
+    def remove_everyone(self):
+        """Empty the people list. Tables and wishes stay."""
+        self.people, self.seat_of = [], {}
+
     # --- tables -------------------------------------------------------------------------
     def new_table(self, **kwargs):
         """A TableSpec with a fresh id and the next free number (not added yet)."""

@@ -179,6 +179,17 @@ DE = {
     "Include in seating": "In die Sitzordnung aufnehmen",
     "Exclude from seating": "Von der Sitzordnung ausschließen",
     "Delete person": "Person löschen",
+    "Export list": "Liste exportieren",
+    "Remove list": "Liste entfernen",
+    "Save all names and tags as a .csv or .txt file (can be imported again)":
+        "Alle Namen und Tags als .csv- oder .txt-Datei speichern (kann wieder importiert werden)",
+    "Remove all people from the list (tables and wishes stay)":
+        "Alle Personen aus der Liste entfernen (Tische und Wünsche bleiben)",
+    "Text (*.txt)": "Text (*.txt)",
+    "{path} already exists. Replace it?": "{path} existiert bereits. Ersetzen?",
+    "Remove all {n} people from the list?\n\nTables and wishes stay. This cannot be undone.":
+        "Alle {n} Personen aus der Liste entfernen?\n\nTische und Wünsche bleiben. "
+        "Das kann nicht rückgängig gemacht werden.",
     "IMPORT_FORMAT": """Eine Person pro Zeile: zuerst der Name, dann optional Tags, mit Kommas getrennt.
 Funktioniert für .csv- und .txt-Dateien. Eine erste Zeile „Names,Tags“ wird übersprungen.
 

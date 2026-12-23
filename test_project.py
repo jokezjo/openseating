@@ -2,7 +2,7 @@ import pytest
 import numpy as np
 
 from extraction import Rule
-from people import Person, load_people
+from people import Person, load_people, save_people
 from project import Project
 from seating import find_seating
 
@@ -77,6 +77,22 @@ def test_import_formats(tmp_path):
     csv = tmp_path / "n.csv"
     csv.write_text("Names,Tags\nAnna,a;b\n", encoding="utf-8")
     assert load_people(csv)[0].tags == ["a", "b"]
+
+
+def test_exported_list_can_be_imported_again(tmp_path):
+    people = [Person("Name"), Person("Müller, Max", ["student", "choir"]), Person("Tom")]
+    save_people(people, tmp_path / "n.csv")
+    assert load_people(tmp_path / "n.csv") == people
+
+
+def test_remove_everyone_keeps_tables_and_text():
+    project = make_project()
+    project.text = "A next to B"
+    project.place("A", 1, 0)
+    project.remove_everyone()
+    assert not project.people and not project.seat_of
+    assert len(project.tables) == 2 and project.text
+    assert Project.from_json(project.to_json()).people == []
 
 
 def test_moving_a_table_keeps_seat_numbers():

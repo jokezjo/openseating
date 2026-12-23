@@ -76,6 +76,14 @@ def load_people(path):
     return people
 
 
+def save_people(people, path):
+    """Write names and tags as a list that load_people reads back."""
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:  # the BOM makes Excel read umlauts correctly
+        writer = csv.writer(f)
+        writer.writerow(["Names", "Tags"])
+        writer.writerows([p.name, *p.tags] for p in people)
+
+
 def all_tags(people):
     return sorted({tag for person in people for tag in person.tags})
 

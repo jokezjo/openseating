@@ -1,12 +1,14 @@
 """People list (top right): import, search by name or tag, edit names and tags, drag onto seats."""
 
+import os
+
 from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QColor, QCursor, QDrag
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                              QLineEdit, QMenu, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QToolButton,
                              QVBoxLayout, QWidget)
 
-from people import Person, load_people
+from people import Person, load_people, save_people
 from room_view import PERSON_MIME
 from i18n import import_format, tr
 from icons import symbol_button
@@ -68,7 +70,17 @@ class PeoplePanel(QWidget):
         layout.addLayout(top)
 
         self.count = QLabel()
-        layout.addWidget(self.count)
+        self.export_button = QPushButton(tr("Export list"))
+        self.export_button.setToolTip(tr("Save all names and tags as a .csv or .txt file (can be imported again)"))
+        self.export_button.clicked.connect(self.export_list)
+        self.remove_button = QPushButton(tr("Remove list"))
+        self.remove_button.setToolTip(tr("Remove all people from the list (tables and wishes stay)"))
+        self.remove_button.clicked.connect(self.remove_list)
+        list_row = QHBoxLayout()
+        list_row.addWidget(self.count, 1)
+        list_row.addWidget(self.export_button)
+        list_row.addWidget(self.remove_button)
+        layout.addLayout(list_row)
 
         self.table = PeopleTable(0, 3)
         self.table.setHorizontalHeaderLabels([tr("Name"), tr("Tags (comma separated)"), tr("Seat")])
@@ -122,6 +134,8 @@ class PeoplePanel(QWidget):
         self.count.setText(tr("{people} people · {seats} seats · {unseated} not seated",
                               people=len(project.people), seats=seats, unseated=unseated)
                            + (tr(" · {n} excluded", n=excluded) if excluded else ""))
+        self.export_button.setEnabled(bool(project.people))
+        self.remove_button.setEnabled(bool(project.people))
         self.apply_filter()
         self.table.verticalScrollBar().setValue(scroll)
         self.filling = False
@@ -164,7 +178,7 @@ class PeoplePanel(QWidget):
             if answer == QMessageBox.StandardButton.Cancel:
                 return
             if answer == QMessageBox.StandardButton.Yes:
-                self.project.people, self.project.seat_of = [], {}
+                self.project.remove_everyone()
         known = set(self.project.names())
         added = [p for p in people if p.name not in known]
         self.project.people.extend(added)
@@ -172,6 +186,30 @@ class PeoplePanel(QWidget):
         if skipped:
             QMessageBox.information(self, tr("Import"), tr("{n} names were already in the list and were skipped.", n=skipped))
         self.on_change()
+
+    def export_list(self):
+        path, chosen = QFileDialog.getSaveFileName(self, tr("Export list"), "names.csv",
+                                                   "CSV (*.csv);;" + tr("Text (*.txt)"))
+        if not path:
+            return
+        if not path.lower().endswith((".csv", ".txt")):
+            path += ".txt" if "*.txt" in chosen else ".csv"
+            if os.path.exists(path) and QMessageBox.question(  # the file dialog only checked the name without ending
+                    self, tr("Export list"),
+                    tr("{path} already exists. Replace it?", path=path)) != QMessageBox.StandardButton.Yes:
+                return
+        try:
+            save_people(self.project.people, path)
+        except OSError as error:
+            QMessageBox.warning(self, tr("Export failed"), str(error))
+
+    def remove_list(self):
+        answer = QMessageBox.question(
+            self, tr("Remove list"), tr("Remove all {n} people from the list?\n\nTables and wishes stay. "
+                                        "This cannot be undone.", n=len(self.project.people)))
+        if answer == QMessageBox.StandardButton.Yes:
+            self.project.remove_everyone()
+            self.on_change()
 
     def add_person(self):
         name, ok = QInputDialog.getText(self, tr("Add person"), tr("Name:"))
