@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-latest  # Apple Silicon (arm64)
+    runs-on: macos-15  # Apple Silicon (arm64); macos-latest often got no machine (GitHub shortage, end of 2026)
     env:
       # any Apple Silicon Mac, on the CPU like the other systems (extraction.py uses no GPU layers)
       CMAKE_ARGS: -DGGML_NATIVE=OFF -DGGML_METAL=OFF
