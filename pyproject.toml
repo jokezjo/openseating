@@ -14,7 +14,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
-build = ["pyinstaller>=6.10"]  # only for making the release, see packaging/
+build = [  # only for making the release, see packaging/
+    "pyinstaller>=6.10",
+    "dmgbuild>=1.6; sys_platform == 'darwin'",
+]
 
 [tool.uv]
 package = false

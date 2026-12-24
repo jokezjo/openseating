@@ -1,4 +1,4 @@
-"""Draws the app icon (app.png/.ico/.icns) and the installer icon (setup.png/.ico) from the chair sketch.
+"""Draws the app icon (app.png/.ico/.icns) and the installer icon (setup.png/.ico/.icns) from the chair sketch.
 Run: .venv/bin/python packaging/icon/make_icons.py"""
 import struct
 import sys
@@ -78,5 +78,4 @@ for name, dark, arrow in [("app", False, False), ("setup", True, True)]:
     img = draw(dark, arrow)
     img.save(str(HERE / f"{name}.png"))
     save_ico(img, HERE / f"{name}.ico")
-    if name == "app":
-        save_icns(img, HERE / "app.icns")
+    save_icns(img, HERE / f"{name}.icns")

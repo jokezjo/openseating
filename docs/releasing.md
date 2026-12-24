@@ -37,8 +37,9 @@ Result: `dist\OpenSeating-Setup-0.2.0.exe`.
 export CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_METAL=OFF" MACOSX_DEPLOYMENT_TARGET=14.0
 uv sync --group build
 APP_VERSION=0.2.0 uv run pyinstaller --noconfirm packaging/openseating.spec
+uv run dmgbuild -s packaging/dmg_settings.py OpenSeating dist/OpenSeating-0.2.0.dmg
 ```
-Result: `dist/OpenSeating.app`. The workflow then packs it into the `.dmg` with `hdiutil`.
+Result: `dist/OpenSeating-0.2.0.dmg`.
 
 ## macOS specifics
 - the `.dmg` only contains the app and a link to the Applications folder; the program itself downloads the

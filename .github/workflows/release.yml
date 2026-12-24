@@ -70,11 +70,7 @@ jobs:
           sleep 20
           kill $!  # fails if the program has already crashed
       - name: Build the .dmg
-        run: |
-          mkdir dmg
-          ditto dist/OpenSeating.app dmg/OpenSeating.app
-          ln -s /Applications dmg/Applications
-          hdiutil create -volname OpenSeating -srcfolder dmg -format UDZO "dist/OpenSeating-${VERSION#v}.dmg"
+        run: uv run dmgbuild -s packaging/dmg_settings.py OpenSeating "dist/OpenSeating-${VERSION#v}.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
