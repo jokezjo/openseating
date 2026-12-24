@@ -248,6 +248,20 @@ Tom Becker""",
     "Source code on GitHub": "Quellcode auf GitHub",
     "Uninstall": "Deinstallieren",
     "Uninstall everything…": "Alles deinstallieren…",
+    "The model and the settings were removed. Please drag OpenSeating from the Applications folder to the Trash yourself.":
+        "Modell und Einstellungen wurden entfernt. Bitte ziehe OpenSeating selbst aus dem Programme-Ordner in den Papierkorb.",
+    "Download the language model?": "Sprachmodell herunterladen?",
+    "OpenSeating needs a language model to understand your wishes. It is downloaded once (2.7 GB); afterwards the program works offline.\n\nDownload it now?":
+        "OpenSeating braucht ein Sprachmodell, um deine Wünsche zu verstehen. Es wird einmal heruntergeladen (2,7 GB); danach funktioniert das Programm offline.\n\nJetzt herunterladen?",
+    "Downloading the language model (2.7 GB). This can take a while.":
+        "Das Sprachmodell wird heruntergeladen (2,7 GB). Das kann eine Weile dauern.",
+    "There is not enough free disk space.": "Es ist nicht genug Speicherplatz frei.",
+    "The downloaded file is damaged (checksum does not match).":
+        "Die heruntergeladene Datei ist beschädigt (Prüfsumme stimmt nicht).",
+    "Cancel": "Abbrechen",
+    "Download failed": "Herunterladen fehlgeschlagen",
+    "The language model could not be downloaded:\n{error}\n\nPlease try again later.":
+        "Das Sprachmodell konnte nicht heruntergeladen werden:\n{error}\n\nBitte versuche es später noch einmal.",
     "Only available in the installed program.": "Nur im installierten Programm verfügbar.",
     "Remove the program, the language model and all settings?\n\nYour own saved seating plans are kept.":
         "Programm, Sprachmodell und alle Einstellungen entfernen?\n\nDeine eigenen gespeicherten Sitzordnungen bleiben erhalten.",

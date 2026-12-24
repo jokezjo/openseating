@@ -28,6 +28,7 @@ from extraction import ExtractionCancelled
 import settings as app_settings
 from i18n import set_language, tr
 from icons import icon, symbol_button
+from model_download import ensure_model
 from settings_dialog import SettingsDialog
 from people import all_tags
 from people_panel import PeoplePanel
@@ -388,6 +389,8 @@ class MainWindow(QMainWindow):
         except ValueError as error:
             QMessageBox.warning(self, tr("Cannot compute seating"), str(error))
             return
+        if extract and not ensure_model(self):
+            return
         if extract:
             self.rules.show_rules_tab()
             self.rules.rules_view.setHtml("<p>Extracting rules…</p>")
@@ -503,9 +506,13 @@ class MainWindow(QMainWindow):
         SettingsDialog(self, self.close_for_uninstall, unload_model).exec()
 
     def close_for_uninstall(self):
-        """The uninstaller was started: close without asking (after offering to save)."""
+        """Offer to save, then uninstall and close."""
         if self.confirm_discard():
             self.dirty = False
+            if not app_settings.uninstall():
+                QMessageBox.information(self, tr("Uninstall"), tr(
+                    "The model and the settings were removed. Please drag OpenSeating from the Applications folder "
+                    "to the Trash yourself."))
             QApplication.quit()
 
     def closeEvent(self, event):
@@ -537,6 +544,8 @@ def main():
         QMessageBox.warning(window, tr("Custom model missing"), tr(
             "The chosen language model was not found:\n{path}\n\nThe default model is used instead. "
             "You can choose the file again in the settings.", path=missing))
+    if app_settings.installed():  # macOS has no installer that brings the model
+        ensure_model(window)
     code = app.exec()
     unload_model()  # free the model before Python shuts down (avoids a noisy llama-cpp error)
     sys.exit(code)

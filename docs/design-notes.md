@@ -173,9 +173,12 @@ A tag keeps its colour: the project stores {tag: palette index} ("colors" in the
 ## Installer (Windows)
 PyInstaller folder build (`packaging/openseating.spec`) + Inno Setup (`packaging/openseating.iss`), built by GitHub Actions on a `v*` tag (`.github/workflows/release.yml`). The model lives on its own release `model-qwen3.5-4b` in two parts (uploaded once by `model.yml`), so app releases stay ~100 MB and never re-upload 2.7 GB. llama.cpp is compiled with GGML_NATIVE=OFF so it runs on any AVX2 CPU, not only on the build machine's. Uninstall removes program, model and settings; user-chosen files (plans, custom model) stay. Tested under Wine with Inno Setup 7.1.1: fresh install with download + join + checksum, update without download, custom model skip, missing release aborts cleanly, uninstall cleanup. See docs/releasing.md.
 
+## macOS
+Same PyInstaller spec, plus `BUNDLE` -> `OpenSeating.app`, packed into a `.dmg` by the macOS job in `release.yml`. A `.dmg` runs no code, so the program downloads the model itself (`model_download.py`, Qt's network classes: system certificates, no extra dependency) on the first start or before the first extraction. The model lies in Application Support, not in the `.app`: an update replaces the whole `.app`, and changing it would break its signature. Apple Silicon only, macOS 14+ (PySide6's minimum), CPU only (llama.cpp built without Metal, so it behaves as on the other systems). Ad-hoc signature, not notarized. See docs/releasing.md.
+
 ## Ideas, not built yet
 
-- Linux and macOS versions.
+- Linux version. Intel Macs and GPU use (Metal) on Macs.
 - One tab per room, each with its own pages in the export.
 - Focus points (stage, window, door) in the window; the scoring already supports them.
 - Reading names and room plans from photos or PDFs; importing guest lists from wedding platforms.

@@ -1,4 +1,4 @@
-"""Draws the app icon (app.png/.ico) and the installer icon (setup.png/.ico) from the chair sketch.
+"""Draws the app icon (app.png/.ico/.icns) and the installer icon (setup.png/.ico) from the chair sketch.
 Run: .venv/bin/python packaging/icon/make_icons.py"""
 import struct
 import sys
@@ -44,14 +44,16 @@ def draw(dark, arrow):
     return img
 
 
+def png_bytes(img, size):
+    buffer = QBuffer()
+    buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+    img.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).save(buffer, "PNG")
+    return bytes(buffer.data())
+
+
 def save_ico(img, path, sizes=(256, 64, 48, 32, 24, 16)):
     """Windows .ico with several sizes, each stored as PNG (Qt itself writes only one size)."""
-    pngs = []
-    for size in sizes:
-        buffer = QBuffer()
-        buffer.open(QBuffer.OpenModeFlag.WriteOnly)
-        img.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).save(buffer, "PNG")
-        pngs.append(bytes(buffer.data()))
+    pngs = [png_bytes(img, size) for size in sizes]
     header = struct.pack("<HHH", 0, 1, len(sizes))
     offset, entries = 6 + 16 * len(sizes), b""
     for size, png in zip(sizes, pngs):
@@ -60,8 +62,21 @@ def save_ico(img, path, sizes=(256, 64, 48, 32, 24, 16)):
     path.write_bytes(header + entries + b"".join(pngs))
 
 
+def save_icns(img, path):
+    """macOS .icns: one PNG per size; the four-letter type tells macOS the size (@2x = for Retina screens)."""
+    types = [(b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic13", 256), (b"ic08", 256), (b"ic14", 512),
+             (b"ic09", 512), (b"ic10", 1024)]
+    entries = b""
+    for kind, size in types:
+        png = png_bytes(img, size)
+        entries += kind + struct.pack(">I", len(png) + 8) + png
+    path.write_bytes(b"icns" + struct.pack(">I", len(entries) + 8) + entries)
+
+
 app = QGuiApplication(sys.argv)
 for name, dark, arrow in [("app", False, False), ("setup", True, True)]:
     img = draw(dark, arrow)
     img.save(str(HERE / f"{name}.png"))
     save_ico(img, HERE / f"{name}.ico")
+    if name == "app":
+        save_icns(img, HERE / "app.icns")

@@ -16,6 +16,8 @@ Keine Daten verlassen deinen Computer.
 
 **[Neueste Version herunterladen](https://github.com/jokezjo/OpenSeating/releases/latest)**
 
+### Windows
+
 Lade unter „Assets“ die Datei `OpenSeating-Setup-….exe` herunter und starte sie. Es werden keine Administratorrechte gebraucht.
 Während der Installation wird das Sprachmodell (etwa 2,7 GB) geladen, du brauchst also einmal Internet.
 
@@ -25,7 +27,19 @@ kostenpflichtig signiert ist. Klicke dann auf **Weitere Informationen** → **Tr
 Du brauchst: Windows 10 oder 11 (64 Bit), 8 GB Arbeitsspeicher, etwa 6 GB freien Speicherplatz während der
 Installation und einen Prozessor ab etwa 2013 (mit AVX2).
 
-Windows ist zuerst verfügbar, Linux folgt bald und macOS später.
+### macOS
+
+1. Lade unter „Assets“ die Datei `OpenSeating-….dmg` herunter, öffne sie und ziehe OpenSeating in den Ordner **Programme**.
+2. Starte OpenSeating aus dem Programme-Ordner. macOS blockiert den ersten Start, weil das Programm nicht
+   kostenpflichtig bei Apple signiert ist. Schließe die Meldung (nicht in den Papierkorb legen).
+3. Öffne **Systemeinstellungen → Datenschutz & Sicherheit**, scrolle nach unten und klicke bei OpenSeating auf
+   **Dennoch öffnen**. Das ist nur beim ersten Start nötig (und eventuell nach einem Update).
+4. Beim ersten Start lädt OpenSeating das Sprachmodell (etwa 2,7 GB), du brauchst also einmal Internet.
+
+Du brauchst: einen Mac mit Apple-Chip (M1 oder neuer), macOS 14 oder neuer, 8 GB Arbeitsspeicher und etwa
+4 GB freien Speicherplatz. Macs mit Intel-Prozessor werden nicht unterstützt.
+
+Linux folgt.
 
 ## Erste Schritte
 
@@ -66,7 +80,7 @@ Zuerst der Name, danach beliebig viele Tags, alles mit Kommas getrennt. Eine Kop
 
 OpenSeating arbeitet **komplett offline**. Namen, Tags, Wünsche und Sitzpläne werden nur auf deinem
 Computer verarbeitet und gespeichert. Es gibt kein Benutzerkonto, keine Cloud, keine Statistik und keine
-Übertragung an Dritte. Das Internet wird nur einmal bei der Installation gebraucht, um das Sprachmodell
+Übertragung an Dritte. Das Internet wird nur einmal bei der Installation (macOS: beim ersten Start) gebraucht, um das Sprachmodell
 herunterzuladen. Damit eignet sich das Programm auch für personenbezogene Daten wie Schülernamen.
 
 ## Fehler gefunden?
@@ -90,6 +104,8 @@ No data leaves your computer.
 
 **[Download the latest version](https://github.com/jokezjo/OpenSeating/releases/latest)**
 
+### Windows
+
 Under "Assets", download `OpenSeating-Setup-….exe` and run it. No administrator rights are needed.
 The installer downloads the language model (about 2.7 GB), so you need internet once.
 
@@ -99,7 +115,19 @@ Click **More info** → **Run anyway**.
 You need: Windows 10 or 11 (64 bit), 8 GB of memory, about 6 GB of free disk space during the installation,
 and a processor from about 2013 or later (with AVX2).
 
-Windows comes first, Linux follows soon and macOS later.
+### macOS
+
+1. Under "Assets", download `OpenSeating-….dmg`, open it and drag OpenSeating into the **Applications** folder.
+2. Start OpenSeating from the Applications folder. macOS blocks the first start because the program has no paid
+   Apple signature. Close the message (do not move the program to the Trash).
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to OpenSeating.
+   This is only needed for the first start (and possibly after an update).
+4. On its first start OpenSeating downloads the language model (about 2.7 GB), so you need internet once.
+
+You need: a Mac with an Apple chip (M1 or newer), macOS 14 or newer, 8 GB of memory and about 4 GB of free disk space.
+Macs with an Intel processor are not supported.
+
+Linux follows.
 
 ## Getting started
 
@@ -176,14 +204,16 @@ More background on how the program works is in [docs/design-notes.md](docs/desig
 
 ### Where files are stored
 
-| What | Windows | Linux |
-|---|---|---|
-| Program and default model | `%LOCALAPPDATA%\Programs\OpenSeating` | (follows with the Linux version) |
-| Settings | `%APPDATA%\OpenSeating\settings.json` | `~/.config/openseating/settings.json` |
-| Your seating plans | wherever you save them | wherever you save them |
+| What | Windows | macOS | Linux |
+|---|---|---|---|
+| Program | `%LOCALAPPDATA%\Programs\OpenSeating` | `/Applications/OpenSeating.app` | (follows with the Linux version) |
+| Default model | `models` in the program folder | `~/Library/Application Support/OpenSeating/models` | (follows with the Linux version) |
+| Settings | `%APPDATA%\OpenSeating\settings.json` | `~/Library/Application Support/OpenSeating/settings.json` | `~/.config/openseating/settings.json` |
+| Your seating plans | wherever you save them | wherever you save them | wherever you save them |
 
 "Uninstall everything" in the settings, or Windows → Settings → Apps, removes the program, the model
 and the settings. Your own seating plans and a custom model file stay untouched.
+On macOS use the button in the settings: moving only the app to the Trash leaves the 2.7 GB model behind.
 
 ## Licence
 

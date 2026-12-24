@@ -1,13 +1,19 @@
-# Push a tag like v0.2.0 -> tests, Windows build, installer, GitHub release with the installer.
+# Push a tag like v0.2.0 -> tests, Windows installer, macOS .dmg, GitHub release with both.
 #   git tag v0.2.0 && git push origin v0.2.0
+# Started by hand (Actions tab -> Release -> Run workflow) it builds the same files without publishing;
+# they can be downloaded from the run's page ("Artifacts") to try them out.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
 
 jobs:
   windows:
@@ -24,7 +30,7 @@ jobs:
         run: uv sync --group build
       - name: Tests
         run: uv run python -m pytest -q
-      - name: Build the program folder
+      - name: Build the program
         run: uv run pyinstaller --noconfirm packaging/openseating.spec
       - name: Build the installer
         shell: pwsh
@@ -32,11 +38,61 @@ jobs:
           $find = { Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 }
           $iscc = & $find
           if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = & $find }
-          & $iscc.FullName /DAppVersion=$("${{ github.ref_name }}".TrimStart("v")) packaging\openseating.iss
+          & $iscc.FullName /DAppVersion=$($env:VERSION.TrimStart("v")) packaging\openseating.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/OpenSeating-Setup-*.exe
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest  # Apple Silicon (arm64)
+    env:
+      # any Apple Silicon Mac, on the CPU like the other systems (extraction.py uses no GPU layers)
+      CMAKE_ARGS: -DGGML_NATIVE=OFF -DGGML_METAL=OFF
+      MACOSX_DEPLOYMENT_TARGET: "14.0"  # llama.cpp must run on the oldest macOS that PySide6 supports
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --group build
+      - name: Tests
+        run: uv run python -m pytest -q
+      - name: Build the program
+        run: APP_VERSION="${VERSION#v}" uv run pyinstaller --noconfirm packaging/openseating.spec
+      - name: Check the program (signature, llama.cpp loads, window stays open)
+        run: |
+          codesign --verify --deep --strict dist/OpenSeating.app
+          uv run python -c "import ctypes; ctypes.CDLL('dist/OpenSeating.app/Contents/Frameworks/llama_cpp/lib/libllama.dylib')"
+          dist/OpenSeating.app/Contents/MacOS/OpenSeating &
+          sleep 20
+          kill $!  # fails if the program has already crashed
+      - name: Build the .dmg
+        run: |
+          mkdir dmg
+          ditto dist/OpenSeating.app dmg/OpenSeating.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname OpenSeating -srcfolder dmg -format UDZO "dist/OpenSeating-${VERSION#v}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/OpenSeating-*.dmg
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, macos]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/OpenSeating-Setup-*.exe --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" \
             --title "OpenSeating $GITHUB_REF_NAME" --generate-notes

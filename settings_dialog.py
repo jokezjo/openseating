@@ -1,6 +1,5 @@
 """Settings window (⚙ top right): language, language model, links, uninstall."""
 
-import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QUrl
@@ -70,7 +69,7 @@ class SettingsDialog(QDialog):
         row = QHBoxLayout(box)
         uninstall = QPushButton(tr("Uninstall everything…"))
         uninstall.setStyleSheet("color: #b00020;")
-        uninstall.setEnabled(app_settings.uninstaller() is not None)
+        uninstall.setEnabled(app_settings.can_uninstall())
         if not uninstall.isEnabled():
             uninstall.setToolTip(tr("Only available in the installed program."))
         else:
@@ -116,6 +115,5 @@ class SettingsDialog(QDialog):
             "Remove the program, the language model and all settings?\n\nYour own saved seating plans are kept."))
         if answer != QMessageBox.StandardButton.Yes:
             return
-        subprocess.Popen([str(app_settings.uninstaller()), "/SILENT"])  # Inno Setup removes itself after we quit
         self.accept()
         self.on_uninstall()
